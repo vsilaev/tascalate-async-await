@@ -1,2 +1,3 @@
 1:reactor.core.publisher.Mono=net.tascalate.async.reactor.ReactorCallContext#mono
-M:reactor.core.publisher.Flux=net.tascalate.async.reactor.ReactorCallContext
+M:reactor.core.publisher.Flux=net.tascalate.async.reactor.ReactorCallContext#generator
+C:reactor.util.context.ContextView=net.tascalate.async.reactor.ReactorCallContext#reactorContext

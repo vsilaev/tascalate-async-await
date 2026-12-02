@@ -1,5 +1,5 @@
 /**
- * Copyright 2015-2025 Valery Silaev (http://vsilaev.com)
+ * Copyright 2015-2026 Valery Silaev (http://vsilaev.com)
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -48,6 +48,14 @@ public class CallContext {
         return AsyncMethodExecutor.await(future);
     }
     
+    public static <T> AsyncYield<T> generator() {
+        return AsyncGenerator.start();
+    }
+    
+    public static <T> AsyncYield<T> generator(Class<T> itemType) {
+        return AsyncGenerator.start(itemType);
+    }
+    
     public static boolean interrupted() throws InvalidCallContextException {
         // Implementation is used only in @suspendable methods
         // @async methods get this call replaced with optimized 
@@ -93,4 +101,6 @@ public class CallContext {
     static <R> R methodCallMustBeReplaced() {
         throw new IllegalStateException("Method call must be replaced by bytecode enhancer");
     }
+    
+    public static final AsyncLambda async = new AsyncLambda(); 
 }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2015-2025 Valery Silaev (http://vsilaev.com)
+ * Copyright 2015-2026 Valery Silaev (http://vsilaev.com)
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -73,7 +73,7 @@ class AsyncTaskMethodTransformer extends AbstractAsyncMethodTransformer {
     
     @Override
     protected MethodVisitor createReplacementAsyncMethod(String asyncTaskClassName) {
-        return createReplacementAsyncMethod(asyncTaskClassName, ASYNC_TASK_METHOD_TYPE, "future", COMPLETABLE_FUTURE_TYPE);
+        return createReplacementAsyncMethod(asyncTaskClassName, ASYNC_TASK_METHOD_TYPE);
     }
     
     @Override
@@ -375,26 +375,43 @@ class AsyncTaskMethodTransformer extends AbstractAsyncMethodTransformer {
         return result;        
     }
     
-    void convertAsyncMethodResult(MethodVisitor mv, Type returnType) {
-        if (TASCALATE_PROMISE_TYPE.equals(returnType)) {
-            mv.visitMethodInsn(
-                INVOKESTATIC, TASCALATE_PROMISES_TYPE.getInternalName(), "from", 
-                Type.getMethodDescriptor(returnType, COMPLETION_STAGE_TYPE), false
-            );
-            return;
-        } 
-        if (COMPLETABLE_FUTURE_TYPE.equals(returnType) ||
-            COMPLETION_STAGE_TYPE.equals(returnType)   ||
-            classState.isSubclassOf(returnType.getInternalName(), COMPLETION_STAGE_TYPE.getInternalName())) {
-            return;
+    boolean convertAsyncMethodResult(MethodVisitor mv, String asyncTaskClassName, Type returnType, int methodVarIdx, int returnVarIdx) {
+        boolean isTascalatePromise = TASCALATE_PROMISE_TYPE.equals(returnType);
+        boolean isCompletionStage = isTascalatePromise;
+        if (!isTascalatePromise) {
+            isCompletionStage = COMPLETABLE_FUTURE_TYPE.equals(returnType) ||
+                                COMPLETION_STAGE_TYPE.equals(returnType)   ||
+                                classState.isSubclassOf(returnType.getInternalName(), COMPLETION_STAGE_TYPE.getInternalName());
         }
-        ReactiveExtension extensionDef = classState.getExtensionByReactiveType(returnType.getInternalName());
-        if (extensionDef != null) {
+        
+        if (isCompletionStage) {
+            mv.visitVarInsn(ALOAD, methodVarIdx);
             mv.visitMethodInsn(
-                INVOKESTATIC, extensionDef.implementationInternalName(), "__convert", 
-                Type.getMethodDescriptor(returnType, COMPLETION_STAGE_TYPE), false
+                INVOKEVIRTUAL, asyncTaskClassName, 
+                "future", Type.getMethodDescriptor(COMPLETABLE_FUTURE_TYPE), false
+            );
+            
+            if (isTascalatePromise) {
+                mv.visitMethodInsn(
+                    INVOKESTATIC, TASCALATE_PROMISES_TYPE.getInternalName(), "from", 
+                    Type.getMethodDescriptor(returnType, COMPLETION_STAGE_TYPE), false
+                );
+            }
+            return true;
+        } 
+
+        ReactiveExtension rxe = classState.getExtensionByReactiveType(returnType.getInternalName());
+        if (rxe != null) {
+            mv.visitVarInsn(ALOAD, methodVarIdx);
+            mv.visitInsn(ACONST_NULL);
+            mv.visitMethodInsn(
+                INVOKESTATIC, rxe.implementationInternalName(), "__convert", 
+                Type.getMethodDescriptor(returnType, ASYNC_TASK_METHOD_TYPE, returnType), false
             ); 
-        }        
+            return rxe.runDirect;
+        } else {
+            throw new IllegalStateException("Unsupported return type: " + returnType + " of " + asyncTaskClassName);
+        }
     }
     
     private boolean previousIsCallAsync(AbstractInsnNode n) {

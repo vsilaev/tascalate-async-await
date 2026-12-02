@@ -46,15 +46,26 @@ abstract public class AsyncTaskMethod<T> extends AbstractAsyncMethod {
             failure(ex);
         }
     }
+    
+    @Override
+    public final AsyncTaskMethod<T> clone() {
+        @SuppressWarnings("unchecked")
+        AsyncTaskMethod<T> result = (AsyncTaskMethod<T>)super.clone();
+        return result;
+    }
+    
+    public final CompletableFuture<T> future() {
+        @SuppressWarnings("unchecked")
+        CompletableFuture<T> typedFuture = (CompletableFuture<T>)future;
+        return typedFuture;
+    }
 
     abstract protected @suspendable void doRun() throws Throwable;
 
     // Used in generated code; don't remove
     protected final CompletionStage<T> complete(final T value) {
         success(value);
-        @SuppressWarnings("unchecked")
-        CompletableFuture<T> typedFuture = (CompletableFuture<T>)future;
-        return typedFuture;
+        return future();
     }
 
     protected final String toString(String className, String methodSignature) {

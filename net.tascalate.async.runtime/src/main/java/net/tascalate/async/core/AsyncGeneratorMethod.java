@@ -36,11 +36,21 @@ import net.tascalate.async.YieldReply;
 import net.tascalate.async.suspendable;
 
 abstract public class AsyncGeneratorMethod<T> extends AbstractAsyncMethod {
-    public final LazyGenerator<T> generator;
+    // Effectively final, need only for cloning
+    /*final*/ 
+    private LazyGenerator<T> generator;
     
     protected AsyncGeneratorMethod(Scheduler scheduler) {
         super(scheduler);
         this.generator = new LazyGenerator<>(this);
+    }
+    
+    @Override
+    public final AsyncGeneratorMethod<T> clone() {
+        @SuppressWarnings("unchecked")
+        AsyncGeneratorMethod<T> result = (AsyncGeneratorMethod<T>)super.clone();
+        result.generator = new LazyGenerator<>(result);
+        return result;
     }
     
     @Override
@@ -61,6 +71,10 @@ abstract public class AsyncGeneratorMethod<T> extends AbstractAsyncMethod {
                 AsyncMethodExecutor.await(altCompletion, this);
             }
         }
+    }
+    
+    public final AsyncGenerator<T> generator() {
+        return generator;
     }
     
     abstract protected @suspendable void doRun() throws Throwable;

@@ -1,5 +1,5 @@
 /**
- * Copyright 2015-2025 Valery Silaev (http://vsilaev.com)
+ * Copyright 2015-2026 Valery Silaev (http://vsilaev.com)
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -59,7 +59,6 @@ import net.tascalate.asmx.tree.VarInsnNode;
 
 class AsyncGeneratorMethodTransformer extends AbstractAsyncMethodTransformer {
     private final static Type ASYNC_GENERATOR_METHOD_TYPE = Type.getObjectType("net/tascalate/async/core/AsyncGeneratorMethod");
-    private final static Type LAZY_GENERATOR_TYPE         = Type.getObjectType("net/tascalate/async/core/LazyGenerator");
     /*
     private final static String ASYNC_YIELD_NAME = "net/tascalate/async/AsyncYield";
     */
@@ -74,7 +73,7 @@ class AsyncGeneratorMethodTransformer extends AbstractAsyncMethodTransformer {
     
     @Override
     protected MethodVisitor createReplacementAsyncMethod(String asyncTaskClassName) {
-        return createReplacementAsyncMethod(asyncTaskClassName, ASYNC_GENERATOR_METHOD_TYPE, "generator", LAZY_GENERATOR_TYPE);
+        return createReplacementAsyncMethod(asyncTaskClassName, ASYNC_GENERATOR_METHOD_TYPE);
     }
    
     @Override
@@ -314,8 +313,8 @@ class AsyncGeneratorMethodTransformer extends AbstractAsyncMethodTransformer {
                 if (null == rxe) {
                     return false;
                 } else {
-                    switch (rxe.cardinality) {
-                        case ONE: 
+                    switch (rxe.methodType) {
+                        case SINGLE_ITEM: 
                             newInstructions.add(
                                 new MethodInsnNode(INVOKESTATIC, 
                                                    rxe.implementationInternalName(), 
@@ -324,7 +323,7 @@ class AsyncGeneratorMethodTransformer extends AbstractAsyncMethodTransformer {
                                                    false));  
                             args[0] = COMPLETION_STAGE_TYPE;
                             break;
-                        case MANY:
+                        case MULTIPLE_ITEMS:
                             newInstructions.add(new VarInsnNode(ALOAD, 0));
                             newInstructions.add(new MethodInsnNode(INVOKEVIRTUAL, 
                                                                    ASYNC_GENERATOR_METHOD_TYPE.getInternalName(),
@@ -334,7 +333,7 @@ class AsyncGeneratorMethodTransformer extends AbstractAsyncMethodTransformer {
                             newInstructions.add(
                                 new MethodInsnNode(INVOKESTATIC, 
                                                    rxe.implementationInternalName(), 
-                                                   "__convert", 
+                                                   "__" + rxe.methodOrDefault("generator"), 
                                                    Type.getMethodDescriptor(ASYNC_GENERATOR_TYPE, arg, SCHEDULER_TYPE), 
                                                    false));
                             args[0] = SEQUENCE_TYPE;
@@ -374,17 +373,27 @@ class AsyncGeneratorMethodTransformer extends AbstractAsyncMethodTransformer {
         return true;
     }
     
-    void convertAsyncMethodResult(MethodVisitor mv, Type returnType) {
+    boolean convertAsyncMethodResult(MethodVisitor mv, String asyncTaskClassName,  Type returnType, int methodVarIdx, int returnVarIdx) {
         if (ASYNC_GENERATOR_TYPE.equals(returnType) || 
             classState.isSubclassOf(returnType.getInternalName(), ASYNC_GENERATOR_TYPE.getInternalName())) {
-            return;
+            mv.visitVarInsn(ALOAD, methodVarIdx);
+            mv.visitMethodInsn(
+                INVOKEVIRTUAL, asyncTaskClassName, 
+                "generator", Type.getMethodDescriptor(ASYNC_GENERATOR_TYPE), false
+            );
+            return true;
         }
         ReactiveExtension rxe = classState.getExtensionByReactiveType(returnType.getInternalName());
         if (rxe != null) {
+            mv.visitVarInsn(ALOAD, methodVarIdx);
+            mv.visitInsn(ACONST_NULL);
             mv.visitMethodInsn(
                 INVOKESTATIC, rxe.implementationInternalName(), "__convert", 
-                Type.getMethodDescriptor(returnType, ASYNC_GENERATOR_TYPE), false
+                Type.getMethodDescriptor(returnType, ASYNC_GENERATOR_METHOD_TYPE, returnType), false
             ); 
-        }        
+            return rxe.runDirect;
+        } else {
+            throw new IllegalStateException("Unsupported return type: " + returnType + " of " + asyncTaskClassName);
+        }
     }
 }

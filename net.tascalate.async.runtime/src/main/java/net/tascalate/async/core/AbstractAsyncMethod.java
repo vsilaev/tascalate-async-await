@@ -38,7 +38,7 @@ import net.tascalate.async.AsyncResult;
 import net.tascalate.async.Scheduler;
 import net.tascalate.async.suspendable;
 
-abstract public class AbstractAsyncMethod extends StackOwner implements Runnable {
+abstract public class AbstractAsyncMethod extends StackOwner implements Runnable, Cloneable {
     
     private static final AtomicReferenceFieldUpdater<AbstractAsyncMethod, State> STATE_UPDATER = 
             AtomicReferenceFieldUpdater.newUpdater(AbstractAsyncMethod.class, State.class, "state");
@@ -46,11 +46,16 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
     private static final AtomicLongFieldUpdater<AbstractAsyncMethod> BLOCKER_VERSION_UPDATER = 
             AtomicLongFieldUpdater.newUpdater(AbstractAsyncMethod.class, "blockerVersion");
     
+    private static final AtomicReferenceFieldUpdater<AbstractAsyncMethod, Object> CONTEXT_UPDATER = 
+            AtomicReferenceFieldUpdater.newUpdater(AbstractAsyncMethod.class, Object.class, "context");
+    
     enum State {
         INITIAL, RUNNING, COMPLETED
     }
     
-    public final CompletableFuture<?> future;
+    // Effectively final, mutable only for cloning
+    /*final*/ 
+    CompletableFuture<?> future;
     
     private final Scheduler scheduler;
     
@@ -61,9 +66,28 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
     
     private StackRecorder stackRecorder;
     
+    private volatile Object context;
+    
     protected AbstractAsyncMethod(Scheduler scheduler) {
         this.future = new ResultPromise<>();
         this.scheduler = scheduler != null ? scheduler : Scheduler.sameThreadContextless();
+    }
+
+    @Override
+    public AbstractAsyncMethod clone() {
+        AbstractAsyncMethod result;
+        try {
+            result = (AbstractAsyncMethod)super.clone();
+        } catch (CloneNotSupportedException ex) {
+            throw new IllegalStateException(ex);
+        }
+        result.future = new ResultPromise<>();
+        result.state = State.INITIAL;
+        result.blockerVersion = 0;
+        result.phaseCancellation = null;
+        result.stackRecorder = null;
+        result.context = null;
+        return result;
     }
 
     public final @suspendable void run() {
@@ -100,6 +124,21 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
     
     protected final Scheduler scheduler() {
         return scheduler;
+    }
+    
+    protected final Object context() {
+        return context;
+    }
+    
+    public final void startNow(Object context) {
+        if (!CONTEXT_UPDATER.compareAndSet(this, null, context)) {
+            throw new IllegalStateException("Method was already started with reactive context");
+        }
+        if (state != State.INITIAL) {
+            throw new IllegalStateException("Method was already started from non-reactive context");
+        }
+        this.context = context;
+        AsyncMethodExecutor.execute(this);
     }
     
     final protected String toString(String implementationName, String className, String methodSignature) {

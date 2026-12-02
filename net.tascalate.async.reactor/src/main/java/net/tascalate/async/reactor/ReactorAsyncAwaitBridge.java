@@ -24,8 +24,10 @@
  */
 package net.tascalate.async.reactor;
 
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -39,6 +41,8 @@ import reactor.core.publisher.BaseSubscriber;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.FluxSink;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.SignalType;
+import reactor.util.context.ContextView;
 
 public final class ReactorAsyncAwaitBridge {
     
@@ -46,12 +50,28 @@ public final class ReactorAsyncAwaitBridge {
         
     }
     
+    public static <T> Mono<T> mono(Supplier<? extends CompletionStage<T>> supplier) {
+        Objects.requireNonNull(supplier, "supplier must not be null");
+        return Mono.defer(() -> {
+            CompletionStage<T> completionStage =
+                Objects.requireNonNull(supplier.get(), "CompletionStage supplier must not return null");
+
+            return mono(completionStage);
+        });
+    }
+    
     public static <T> Mono<T> mono(CompletionStage<T> completionStage) {
+        Objects.requireNonNull(completionStage, "completionStage must not be null");
         return Mono.fromCompletionStage(completionStage)
-                   .doOnCancel(() -> CompletionStageHelper.cancelCompletionStage(completionStage, true));
+                   .doFinally(signal -> {
+                       if (SignalType.CANCEL == signal) {
+                           CompletionStageHelper.cancelCompletionStage(completionStage, true);
+                       }
+                   });
     }
     
     public static <T> CompletableFuture<T> promise(Mono<T> mono) {
+        Objects.requireNonNull(mono, "mono must not be null");
         return mono.toFuture();
     }
     
@@ -94,52 +114,85 @@ public final class ReactorAsyncAwaitBridge {
     }
     
     public static <T> Flux<T> createFlux(AsyncGenerator<? extends T> generator) {
-        return createFlux(sink -> generator.lazyFetch(sink::next), false);
+        return doCreateFlux(sink -> generator.lazyFetch(sink::next), true);
     }
     
     public static <T> Flux<T> createFlux(Supplier<? extends AsyncGenerator<? extends T>> generatorFactory) {
-        return createFlux(generatorFactory, true);
+        return createFlux(generatorFactory, false);
     }
     
     public static <T> Flux<T> createFlux(Supplier<? extends AsyncGenerator<? extends T>> generatorFactory, boolean shared) {
-        return createFlux(sink -> generatorFactory.get().lazyFetch(sink::next), shared);
+        return doCreateFlux(sink -> generatorFactory.get().lazyFetch(sink::next), shared);
+    }
+    
+    public static <T> Flux<T> createFlux(Function<? super ContextView, ? extends AsyncGenerator<? extends T>> generatorFactory) {
+        return createFlux(generatorFactory, false);
+    }
+    
+    public static <T> Flux<T> createFlux(Function<? super ContextView, ? extends AsyncGenerator<? extends T>> generatorFactory, boolean shared) {
+        return doCreateFlux((sink, ctx) -> generatorFactory.apply(ctx).lazyFetch(sink::next), shared);
     }
     
     public static <T> Flux<T> createFlux(Sequence<? extends CompletionStage<? extends T>> sequence, Scheduler asyncAwaitScheduler) {
-        return createFlux(() -> sequence, asyncAwaitScheduler, false);
+        return createFlux(() -> sequence, asyncAwaitScheduler, true);
     }
     
     public static <T> Flux<T> createFlux(Supplier<? extends Sequence<? extends CompletionStage<? extends T>>> sequenceFactory, Scheduler asyncAwaitScheduler) {
-        return createFlux(sequenceFactory, asyncAwaitScheduler, true);
+        return createFlux(sequenceFactory, asyncAwaitScheduler, false);
     }
     
     public static <T> Flux<T> createFlux(Supplier<? extends Sequence<? extends CompletionStage<? extends T>>> sequenceFactory, Scheduler asyncAwaitScheduler, boolean shared) {
-        return createFlux(sink -> AsyncGenerator.lazyFetch(sequenceFactory.get(), asyncAwaitScheduler, sink::next), shared);
+        return doCreateFlux(sink -> AsyncGenerator.lazyFetch(sequenceFactory.get(), asyncAwaitScheduler, sink::next), shared);
     }
     
-    private static <T> Flux<T> createFlux(Function<? super FluxSink<T>, ? extends AsyncGenerator.Source<? extends T>> sourceFactory, boolean shared) {
-        Flux<T> upstream = Flux.<T>create(sink -> {
-            AsyncGenerator.Source<? extends T> source = sourceFactory.apply(sink);
-            
-            sink.onCancel(() -> source.cancel());
-            
-            sink.onRequest(count -> {
-                boolean requestAll = Long.MAX_VALUE == count;
-                if (requestAll) {
-                    source.requestAll();
-                } else {
-                    source.requestNext(count);    
-                }
-            });
-
-            source.completion().whenComplete((r, e) -> {
-                if (null == e) {
-                    sink.complete();
-                } else {
-                    sink.error(e);
-                }
-            });
-        }, FluxSink.OverflowStrategy.ERROR);
-        return shared ? upstream.share() : upstream;        
+    public static <T> Flux<T> createFlux(Function<? super ContextView, ? extends Sequence<? extends CompletionStage<? extends T>>> sequenceFactory, Scheduler asyncAwaitScheduler) {
+        return createFlux(sequenceFactory, asyncAwaitScheduler, false);
+    }
+    
+    public static <T> Flux<T> createFlux(Function<? super ContextView, ? extends Sequence<? extends CompletionStage<? extends T>>> sequenceFactory, Scheduler asyncAwaitScheduler, boolean shared) {
+        return doCreateFlux((sink, ctx) -> AsyncGenerator.lazyFetch(sequenceFactory.apply(ctx), asyncAwaitScheduler, sink::next), shared);
+    }
+    
+    private static <T> Flux<T> doCreateFlux(Function<? super FluxSink<T>, ? extends AsyncGenerator.Source<? extends T>> sourceFactory, boolean shared) {
+        Flux<T> upstream = Flux.create(sink -> setupFlux(sink, sourceFactory.apply(sink)), 
+                                       FluxSink.OverflowStrategy.ERROR);
+        return shareIf(upstream, shared);
+    }
+    
+    static <T> Flux<T> doCreateFlux(BiFunction<? super FluxSink<T>, ? super ContextView, ? extends AsyncGenerator.Source<? extends T>> sourceFactory, boolean shared) {
+        Flux<T> upstream = Flux.deferContextual(
+            ctx -> Flux.create(sink -> setupFlux(sink, sourceFactory.apply(sink, ctx)), 
+                               FluxSink.OverflowStrategy.ERROR)
+        );
+        return shareIf(upstream, shared);
+    }
+    
+    private static <T> void setupFlux(FluxSink<T> sink, AsyncGenerator.Source<? extends T> source) {
+        
+        sink.onCancel(source::cancel);
+        
+        source.completion().whenComplete((r, e) -> {
+            if (sink.isCancelled()) {
+                return;
+            }
+            if (null == e) {
+                sink.complete();
+            } else {
+                sink.error(e);
+            }
+        });
+        
+        sink.onRequest(count -> {
+            boolean requestAll = Long.MAX_VALUE == count;
+            if (requestAll) {
+                source.requestAll();
+            } else {
+                source.requestNext(count);    
+            }
+        });
+    }
+    
+    private static <T> Flux<T> shareIf(Flux<T> flux, boolean shared) {
+        return shared ? flux.share() : flux;
     }
 }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2015-2025 Valery Silaev (http://vsilaev.com)
+ * Copyright 2015-2026 Valery Silaev (http://vsilaev.com)
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -202,7 +202,7 @@ public final class ConcurrentGenerator<T> implements AutoCloseable {
            }      
        };
        AsyncMethodExecutor.execute(method);
-       completion = method.future;
+       completion = (CompletableFuture<?>)method.future();
        completion.whenComplete((r, e) -> {
            CompletableFuture<Result<T>> request;
            boolean isException = null != e && !(e instanceof CancellationException);

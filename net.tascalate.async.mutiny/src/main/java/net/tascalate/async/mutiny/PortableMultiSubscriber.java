@@ -26,13 +26,17 @@ package net.tascalate.async.mutiny;
 
 import java.util.function.LongConsumer;
 
+import io.smallrye.mutiny.Context;
+import io.smallrye.mutiny.subscription.ContextSupport;
 import io.smallrye.mutiny.subscription.MultiSubscriber;
 import net.tascalate.async.AsyncGenerator;
 
-abstract class PortableMultiSubscriber<T> implements MultiSubscriber<T> {
+abstract class PortableMultiSubscriber<T> implements MultiSubscriber<T>, ContextSupport {
     
     private final AsyncGenerator.Sink<T> sink;
     private final long batchSize;
+    
+    private final Context context = Context.empty();
     
     protected PortableMultiSubscriber(AsyncGenerator.Sink<T> sink, long batchSize) {
         this.sink = sink;
@@ -53,6 +57,11 @@ abstract class PortableMultiSubscriber<T> implements MultiSubscriber<T> {
         );
 
         requestAction.accept(batchSize > 0 ? batchSize : Long.MAX_VALUE);
+    }
+    
+    @Override
+    public Context context() {
+        return context;
     }
 
     @Override

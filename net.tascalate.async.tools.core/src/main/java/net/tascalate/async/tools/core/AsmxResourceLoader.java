@@ -1,5 +1,5 @@
 /**
- * Copyright 2015-2025 Valery Silaev (http://vsilaev.com)
+ * Copyright 2015-2026 Valery Silaev (http://vsilaev.com)
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -45,6 +45,7 @@ class AsmxResourceLoader implements net.tascalate.asmx.plus.ResourceLoader {
     private final ReentrantLock extensionsLock;
     private Map<String, ReactiveExtension> extension2AsyncType1;
     private Map<String, ReactiveExtension> extension2AsyncTypeN;
+    private Map<String, ReactiveExtension> extension2AsyncTypeC;
     private Map<String, ReactiveExtension> asyncType2Extension;
     
     public AsmxResourceLoader(ResourceLoader loader) {
@@ -67,11 +68,12 @@ class AsmxResourceLoader implements net.tascalate.asmx.plus.ResourceLoader {
         return loader.getResources(name);
     }
     
-    ReactiveExtension getExtension(String maybeExtensionClass, ReactiveTypeCardinality cardinality) {
+    ReactiveExtension getExtension(String maybeExtensionClass, ReactiveMethodType cardinality) {
         ensureExtensionsLoaded();
         switch (cardinality) {
-            case ONE: return extension2AsyncType1.get(maybeExtensionClass);
-            case MANY: return extension2AsyncTypeN.get(maybeExtensionClass);
+            case SINGLE_ITEM: return extension2AsyncType1.get(maybeExtensionClass);
+            case MULTIPLE_ITEMS: return extension2AsyncTypeN.get(maybeExtensionClass);
+            case CONTEXT: return extension2AsyncTypeC.get(maybeExtensionClass);
         }
         throw new IllegalArgumentException("Unknown cardinality of the reactive type: " + cardinality);
     }
@@ -90,6 +92,7 @@ class AsmxResourceLoader implements net.tascalate.asmx.plus.ResourceLoader {
             Map<String, ReactiveExtension> a2e = new HashMap<>();
             Map<String, ReactiveExtension> e2a1 = new HashMap<>();
             Map<String, ReactiveExtension> e2aN = new HashMap<>();
+            Map<String, ReactiveExtension> e2aC = new HashMap<>();
             Enumeration<URL> allResources = getResources("META-INF/async-await.def");
             while (allResources.hasMoreElements()) {
                 URL resource = allResources.nextElement();
@@ -104,10 +107,11 @@ class AsmxResourceLoader implements net.tascalate.asmx.plus.ResourceLoader {
                    }
                    a2e.put(reactiveType, def);
                    Map<String, ReactiveExtension> target;
-                   switch (def.cardinality) {
-                       case ONE: target = e2a1; break;
-                       case MANY: target = e2aN; break;
-                       default: throw new IllegalStateException("Unknown reactive type cardinality in definition: " + def.cardinality);
+                   switch (def.methodType) {
+                       case SINGLE_ITEM: target = e2a1; break;
+                       case MULTIPLE_ITEMS: target = e2aN; break;
+                       case CONTEXT: target = e2aC; break;
+                       default: throw new IllegalStateException("Unknown reactive type cardinality in definition: " + def.methodType);
                    }
                    target.put(def.implementationInternalName(), def);
                 });
@@ -115,6 +119,7 @@ class AsmxResourceLoader implements net.tascalate.asmx.plus.ResourceLoader {
             asyncType2Extension = Collections.unmodifiableMap(a2e);
             extension2AsyncType1 = Collections.unmodifiableMap(e2a1);
             extension2AsyncTypeN = Collections.unmodifiableMap(e2aN);
+            extension2AsyncTypeC = Collections.unmodifiableMap(e2aC);
         } catch (IOException ex) {
             throw new RuntimeException(ex);
         } finally {

@@ -25,7 +25,10 @@
 package net.tascalate.async.mutiny;
 
 import java.util.concurrent.atomic.AtomicLongFieldUpdater;
+import java.util.function.BiFunction;
 import java.util.function.Function;
+
+import io.smallrye.mutiny.Context;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.subscription.BackPressureStrategy;
 import io.smallrye.mutiny.subscription.MultiEmitter;
@@ -42,17 +45,29 @@ class MultiSource<T> {
     @SuppressWarnings("unused")
     private volatile long pendingDemand = 0;
     
-    private final Function<MultiEmitter<? super T>, ? extends AsyncGenerator.Source<? extends T>> sourceFactory;
+    private final Function<MultiEmitter<? super T>, AsyncGenerator.Source<? extends T>> sourceFactory;
     
-    private MultiSource(Function<MultiEmitter<? super T>, ? extends AsyncGenerator.Source<? extends T>> sourceFactory) {
+    private MultiSource(Function<MultiEmitter<? super T>, AsyncGenerator.Source<? extends T>> sourceFactory) {
         this.sourceFactory = sourceFactory;
     }
+
+    static <T> Multi<T> createMulti(BiFunction<MultiEmitter<? super T>, Context, AsyncGenerator.Source<? extends T>> f) {
+        return Multi.createFrom().context(ctx -> {
+            Context effective = (null == ctx) ? Context.empty() : ctx;
+            return create(new MultiSource<>(sink -> f.apply(sink, effective)));
+        });
+    }
     
-    static <T> Multi<T> createMulti(Function<MultiEmitter<? super T>, ? extends AsyncGenerator.Source<? extends T>> sourceFactory) {
-        MultiSource<T> result = new MultiSource<>(sourceFactory);
-        return result.setup()
-                     .onRequest().invoke(result::request)
-                     .onCancellation().invoke(result::cancel);
+    static <T> Multi<T> createMulti(Function<MultiEmitter<? super T>, AsyncGenerator.Source<? extends T>> f) {
+        return Multi.createFrom().deferred(
+            () -> create(new MultiSource<>(f))
+        );
+    }
+    
+    private static <T> Multi<T> create(MultiSource<T> source) {
+        return source.setup()
+                     .onRequest().invoke(source::request)
+                     .onCancellation().invoke(source::cancel);
     }
     
     private Multi<T> setup() {

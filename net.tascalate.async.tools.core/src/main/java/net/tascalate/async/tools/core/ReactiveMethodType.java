@@ -1,5 +1,5 @@
 /**
- * Copyright 2015-2025 Valery Silaev (http://vsilaev.com)
+ * Copyright 2015-2026 Valery Silaev (http://vsilaev.com)
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -24,6 +24,6 @@
  */
 package net.tascalate.async.tools.core;
 
-enum ReactiveTypeCardinality {
-    ONE, MANY;
+enum ReactiveMethodType {
+    SINGLE_ITEM, MULTIPLE_ITEMS, CONTEXT;
 }

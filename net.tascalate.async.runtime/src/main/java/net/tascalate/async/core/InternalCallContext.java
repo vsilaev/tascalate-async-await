@@ -46,6 +46,11 @@ public class InternalCallContext {
         return asyncMethod != null && asyncMethod.interrupted();
     }
     
+    public static Object context(boolean asyncCallMustBeAvailable) {
+        AbstractAsyncMethod asyncMethod = asyncMethod(asyncCallMustBeAvailable);
+        return asyncMethod != null ? asyncMethod.context() : null;
+    }
+    
     public static boolean isExitSignal(Throwable ex) {
         return StackRecorder.isExitSignal(ex);
     }

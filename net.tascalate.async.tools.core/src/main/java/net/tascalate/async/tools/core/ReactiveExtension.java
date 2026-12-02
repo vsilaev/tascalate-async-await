@@ -1,5 +1,5 @@
 /**
- * Copyright 2015-2025 Valery Silaev (http://vsilaev.com)
+ * Copyright 2015-2026 Valery Silaev (http://vsilaev.com)
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -33,22 +33,32 @@ import net.tascalate.asmx.Type;
 
 final class ReactiveExtension {
     
-    final ReactiveTypeCardinality cardinality;
+    final ReactiveMethodType methodType;
     final Type reactiveType;
     final Type implementation;
     final String method;
+    final boolean runDirect;
     final URL declaringResource;
     
-    ReactiveExtension(ReactiveTypeCardinality cardinality, Type reactiveType, Type implementation, String method, URL declaringResource) {
-        this.cardinality = cardinality;
+    ReactiveExtension(ReactiveMethodType methodType, Type reactiveType, Type implementation, String method, boolean runDirect, URL declaringResource) {
+        this.methodType = methodType;
         this.reactiveType = reactiveType;
         this.implementation = implementation;
         this.method = method;
         this.declaringResource = declaringResource;
+        this.runDirect = runDirect;
     }
     
     String implementationInternalName() {
         return implementation.getInternalName();
+    }
+    
+    String methodOrDefault(String defaultMethodName) {
+        if (null == method || method.length() == 0) {
+            return defaultMethodName;
+        } else {
+            return method;
+        }
     }
     
     static ReactiveExtension parse(String line, URL declaringResource, int lineIdx) throws IOException {
@@ -58,26 +68,29 @@ final class ReactiveExtension {
                 "Input line %s does not match the expected pattern: %s\nResource: %s", lineIdx, line, declaringResource.toExternalForm()
             ));
         }
-        String cardinalityText = m.group(1);
-        ReactiveTypeCardinality cardinality;
-        if ("1".equals(cardinalityText)) {
-            cardinality = ReactiveTypeCardinality.ONE;
-        } else if ("M".equalsIgnoreCase(cardinalityText)) {
-            cardinality = ReactiveTypeCardinality.MANY;
+        String methodTypeText = m.group(1);
+        ReactiveMethodType methodType;
+        if ("1".equals(methodTypeText)) {
+            methodType = ReactiveMethodType.SINGLE_ITEM;
+        } else if ("M".equalsIgnoreCase(methodTypeText)) {
+            methodType = ReactiveMethodType.MULTIPLE_ITEMS;
+        } else if ("C".equalsIgnoreCase(methodTypeText)) {
+            methodType = ReactiveMethodType.CONTEXT;
         } else {
-            throw new IllegalStateException("Unexpected reactive type cardinality: " + cardinalityText);
+            throw new IllegalStateException("Unexpected reactive type cardinality: " + methodTypeText);
         }
         String reactiveType = m.group(2).replace('.', '/');
         String implementation = m.group(3).replace('.', '/');
         String method = m.groupCount() > 3 ? m.group(4) : null;
-        if (cardinality == ReactiveTypeCardinality.ONE && (method == null || method.length() == 0)) {
+        boolean runDirect = m.groupCount() > 4 && "!".equals(m.group(5));
+        if (methodType == ReactiveMethodType.SINGLE_ITEM && (method == null || method.length() == 0)) {
             throw new IOException(String.format(
-                "Input line %s does not define #<async-method> required for single-cardinality reactive type: %s\nResource: %s", lineIdx, line, declaringResource.toExternalForm()
+                "Input line %s does not define #<async-method> required for single-cardinality reactive method type: %s\nResource: %s", lineIdx, line, declaringResource.toExternalForm()
             ));
         }
-        return new ReactiveExtension(cardinality, Type.getObjectType(reactiveType), Type.getObjectType(implementation), method, declaringResource);
+        return new ReactiveExtension(methodType, Type.getObjectType(reactiveType), Type.getObjectType(implementation), method, runDirect, declaringResource);
     }
     
     private static final Pattern PATTERN = Pattern.compile(
-        "^\\s*(1|M)\\s*\\:\\s*((?:[a-zA-Z_$][a-zA-Z\\d_$]*\\.)*[a-zA-Z_$][a-zA-Z\\d_$]*)\\s*=\\s*((?:[a-zA-Z_$][a-zA-Z\\d_$]*\\.)*[a-zA-Z_$][a-zA-Z\\d_$]*)(?:\\s*#\\s*([a-zA-Z_$][a-zA-Z\\d_$]*))?$");
+        "^\\s*(1|M|C)\\s*\\:\\s*((?:[a-zA-Z_$][a-zA-Z\\d_$]*\\.)*[a-zA-Z_$][a-zA-Z\\d_$]*)\\s*=\\s*((?:[a-zA-Z_$][a-zA-Z\\d_$]*\\.)*[a-zA-Z_$][a-zA-Z\\d_$]*)(?:\\s*#\\s*([a-zA-Z_$][a-zA-Z\\d_$]*))?(\\!)?$");
 }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2015-2025 Valery Silaev (http://vsilaev.com)
+ * Copyright 2015-2026 Valery Silaev (http://vsilaev.com)
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -27,6 +27,7 @@ package net.tascalate.async.spring.webflux;
 import org.springframework.core.NamedThreadLocal;
 
 import net.tascalate.async.spi.ThreadVar;
+import net.tascalate.async.spring.ExecutorConditions;
 import reactor.util.context.Context;
 
 abstract class WebFluxDataHolder {
@@ -155,13 +156,6 @@ abstract class WebFluxDataHolder {
     }
     
     static WebFluxDataHolder newInstance() {
-        String versionProperty = System.getProperty("java.specification.version");
-        int version;
-        if (versionProperty.startsWith("1.")) {
-            version = Integer.parseInt(versionProperty.substring(2));
-        } else {
-            version = Integer.parseInt(versionProperty);
-        }
-        return version >= 25 ? new Modern() : new Legacy();
+        return ExecutorConditions.JAVA_VERSION >= 25 ? new Modern() : new Legacy();
     }
 }

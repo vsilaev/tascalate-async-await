@@ -1,5 +1,5 @@
 /**
- * Copyright 2015-2025 Valery Silaev (http://vsilaev.com)
+ * Copyright 2015-2026 Valery Silaev (http://vsilaev.com)
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -161,12 +161,12 @@ public class AsyncAwaitClassFileGenerator {
                 AbstractAsyncMethodTransformer transformer = null;
                 ReactiveExtension rxe = null;
                 if (ASYNC_TASK_RETURN_TYPES.contains(returnType) || 
-                    (rxe = classState.getExtensionByReactiveType(returnType.getInternalName())) != null && rxe.cardinality == ReactiveTypeCardinality.ONE) {
+                    (rxe = classState.getExtensionByReactiveType(returnType.getInternalName())) != null && rxe.methodType == ReactiveMethodType.SINGLE_ITEM) {
                     
                     transformer = new AsyncTaskMethodTransformer(classNode, methodNode, classState);
                     
                 } else if (AbstractAsyncMethodTransformer.ASYNC_GENERATOR_TYPE.equals(returnType) || 
-                           (rxe = classState.getExtensionByReactiveType(returnType.getInternalName())) != null && rxe.cardinality == ReactiveTypeCardinality.MANY) {
+                           (rxe = classState.getExtensionByReactiveType(returnType.getInternalName())) != null && rxe.methodType == ReactiveMethodType.MULTIPLE_ITEMS) {
 
                     transformer = new AsyncGeneratorMethodTransformer(classNode, methodNode, classState);
                     

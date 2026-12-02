@@ -1,5 +1,5 @@
 /**
- * Copyright 2015-2025 Valery Silaev (http://vsilaev.com)
+ * Copyright 2015-2026 Valery Silaev (http://vsilaev.com)
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -41,6 +41,8 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import net.tascalate.asmx.Opcodes;
+import net.tascalate.asmx.Type;
 import net.tascalate.asmx.plus.ClassHierarchy;
 import net.tascalate.asmx.tree.ClassNode;
 import net.tascalate.asmx.tree.FieldNode;
@@ -48,6 +50,8 @@ import net.tascalate.asmx.tree.MethodNode;
 
 final class AsyncAwaitClassState {
     private static final Logger log = LoggerFactory.getLogger(AsyncAwaitClassState.class);
+    
+    static final String ASYNC_LAMBDA_CALL_DESCRIPTOR = "Lnet/tascalate/async/AsyncLambda$Call;";
     
     final ClassNode classNode;
     
@@ -210,7 +214,7 @@ final class AsyncAwaitClassState {
     }
 
     boolean isAsyncMethod(MethodNode methodNode) {
-        return hasAsyncAnnotation(methodNode);
+        return hasAsyncAnnotation(methodNode) || isAsyncLambda(methodNode);
     }
     
     private static boolean hasAsyncAnnotation(MethodNode methodNode) {
@@ -225,8 +229,37 @@ final class AsyncAwaitClassState {
         return found;
     }
     
-    ReactiveExtension getExtension(String maybeExtensionClass, ReactiveTypeCardinality cardinality) {
-        return typedLoader().getExtension(maybeExtensionClass, cardinality);
+    private static boolean isAsyncLambda(MethodNode methodNode) {
+        boolean isLambda = 
+                (methodNode.access & Opcodes.ACC_SYNTHETIC) == Opcodes.ACC_SYNTHETIC &&
+                methodNode.name.startsWith("lambda$");
+        
+        if (!isLambda) {
+            return false;
+        }
+        
+        if ((methodNode.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0) {
+            return false;
+        }
+        
+        Type[] args = Type.getMethodType(methodNode.desc).getArgumentTypes();
+        for (Type arg : args) {
+            if (ASYNC_LAMBDA_CALL_DESCRIPTOR.equals(arg.getDescriptor())) {
+                boolean isSkipped =
+                    annotationPresent(invisibleAnnotationsOf(methodNode), AbstractAsyncMethodTransformer.SKIP_ANNOTATION_DESCRIPTOR) || 
+                    annotationPresent(visibleAnnotationsOf(methodNode), AbstractAsyncMethodTransformer.SKIP_ANNOTATION_DESCRIPTOR);
+
+                if (!isSkipped) {
+                    log.debug("Async lambda found, method: " + methodNode);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    
+    ReactiveExtension getExtension(String maybeExtensionClass, ReactiveMethodType methodType) {
+        return typedLoader().getExtension(maybeExtensionClass, methodType);
     }
     
     ReactiveExtension getExtensionByReactiveType(String reactiveType) {

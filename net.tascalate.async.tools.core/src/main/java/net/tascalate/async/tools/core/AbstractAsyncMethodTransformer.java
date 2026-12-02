@@ -1,5 +1,5 @@
 /**
- * Copyright 2015-2025 Valery Silaev (http://vsilaev.com)
+ * Copyright 2015-2026 Valery Silaev (http://vsilaev.com)
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -65,6 +65,7 @@ import net.tascalate.asmx.tree.LocalVariableAnnotationNode;
 import net.tascalate.asmx.tree.LocalVariableNode;
 import net.tascalate.asmx.tree.MethodInsnNode;
 import net.tascalate.asmx.tree.MethodNode;
+import net.tascalate.asmx.tree.ParameterNode;
 import net.tascalate.asmx.tree.TypeAnnotationNode;
 import net.tascalate.asmx.tree.VarInsnNode;
 
@@ -72,6 +73,7 @@ abstract public class AbstractAsyncMethodTransformer {
     protected final static Logger log = LoggerFactory.getLogger(AsyncAwaitClassFileGenerator.class);
 
     static final String ASYNC_ANNOTATION_DESCRIPTOR = Type.getObjectType("net/tascalate/async/async").getDescriptor();
+    static final String SKIP_ANNOTATION_DESCRIPTOR = Type.getObjectType("net/tascalate/async/core/skip").getDescriptor();
     
     static final Type ASYNC_GENERATOR_TYPE    = Type.getObjectType("net/tascalate/async/AsyncGenerator");
     static final Type COMPLETABLE_FUTURE_TYPE = Type.getObjectType("java/util/concurrent/CompletableFuture");
@@ -163,7 +165,11 @@ abstract public class AbstractAsyncMethodTransformer {
         }
 
         // Replace original method
-        classState.putMethod((MethodNode)createReplacementAsyncMethod(asyncTaskClassName), false /* Added via visitor */);
+        MethodNode newMethod = (MethodNode)createReplacementAsyncMethod(asyncTaskClassName);
+        if (classState.isAsyncMethod(originalAsyncMethod)) {
+            newMethod.visitAnnotation(AbstractAsyncMethodTransformer.SKIP_ANNOTATION_DESCRIPTOR, false);
+        }
+        classState.putMethod(newMethod, false /* Added via visitor */);
         
         //System.out.println(BytecodeTraceUtil.toString(classNode));
         return asyncTaskClassNode;
@@ -363,7 +369,7 @@ abstract public class AbstractAsyncMethodTransformer {
         return result;
     }
     
-    protected MethodVisitor createReplacementAsyncMethod(String asyncTaskClassName, Type runnableBaseClass, String runnableFieldName, Type runnableFieldType) {
+    protected MethodVisitor createReplacementAsyncMethod(String asyncTaskClassName, Type runnableBaseClass) {
         boolean isStatic = (originalAsyncMethod.access & Opcodes.ACC_STATIC) != 0;
         int thisArgShift = isStatic ? 0 : 1;
         Type[] originalArgTypes = Type.getArgumentTypes(originalAsyncMethod.desc);
@@ -374,51 +380,70 @@ abstract public class AbstractAsyncMethodTransformer {
             originalAsyncMethod.desc, originalAsyncMethod.signature, 
             originalAsyncMethod.exceptions == null ? null : originalAsyncMethod.exceptions.toArray(new String[originalAsyncMethod.exceptions.size()])
         );
+        
         if (null != originalAsyncMethod.attrs) {
             originalAsyncMethod.attrs.forEach(result::visitAttribute);
         }
         
-        //replacementAsyncMethodNode.invisibleAnnotations = copyAnnotations(invisibleAnnotationsOf(originalAsyncMethod));
-        //Remove @async annotation
-        //removeAsyncAnnotation(replacementAsyncMethodNode);
+        // 1. Visit Method Parameters (Names and access flags) FIRST
+        if (originalAsyncMethod.parameters != null) {
+            for (ParameterNode pn : originalAsyncMethod.parameters) {
+                result.visitParameter(pn.name, pn.access);
+            }
+        }
+
+        // 2. Visit Custom Attributes
+        if (null != originalAsyncMethod.attrs) {
+            originalAsyncMethod.attrs.forEach(result::visitAttribute);
+        }
+
+        // 3. Visit Method Annotations
         invisibleAnnotationsOf(originalAsyncMethod)
             .stream()
             .filter(an -> !ASYNC_ANNOTATION_DESCRIPTOR.equals(an.desc))
             .forEach(an -> an.accept( result.visitAnnotation(an.desc, false) ) );
          
-        //replacementAsyncMethodNode.visibleAnnotations = copyAnnotations(visibleAnnotationsOf(originalAsyncMethod));
         visibleAnnotationsOf(originalAsyncMethod)
             .forEach(an -> an.accept( result.visitAnnotation(an.desc, true) ) );
 
-        //replacementAsyncMethodNode.invisibleTypeAnnotations = copyTypeAnnotations();
+        // Inject @Suspendable
+        // result.visitAnnotation(SUSPENDABLE_ANNOTATION_TYPE.getDescriptor(), true).visitEnd();
+        
+
+        // 4. Visit Type Annotations
         invisibleTypeAnnotationsOf(originalAsyncMethod)
             .forEach(an -> an.accept( result.visitTypeAnnotation(an.typeRef, an.typePath, an.desc, false)) );
-        //replacementAsyncMethodNode.visibleTypeAnnotations = copyTypeAnnotations(visibleTypeAnnotationsOf(originalAsyncMethod));
         visibleTypeAnnotationsOf(originalAsyncMethod)
             .forEach(an -> an.accept( result.visitTypeAnnotation(an.typeRef, an.typePath, an.desc, true)) );
         
-        result.visitAnnotation(SUSPENDABLE_ANNOTATION_TYPE.getDescriptor(), true).visitEnd();
-        
-        //replacementAsyncMethodNode.invisibleParameterAnnotations = copyParameterAnnotations();
-        copyParameterAnnotations(result, invisibleParameterAnnotationsOf(originalAsyncMethod), false);
-        //replacementAsyncMethodNode.visibleParameterAnnotations = copyParameterAnnotations(visibleParameterAnnotationsOf(originalAsyncMethod));
-        copyParameterAnnotations(result, visibleParameterAnnotationsOf(originalAsyncMethod), true);
-        
+        // 5. Visit Parameter Annotations (with the offset fix)
+        copyParameterAnnotations(result, originalAsyncMethod, invisibleParameterAnnotationsOf(originalAsyncMethod), false);
+        copyParameterAnnotations(result, originalAsyncMethod, visibleParameterAnnotationsOf(originalAsyncMethod), true);
+
+        // 6. Finally, visit Code
         result.visitCode();
 
+        // --- 1. Load Scheduler Parameter (Fixed local variable indexing) ---
         int providedSchedulerParamIdx = schedulerProviderParamIdx(originalAsyncMethod);
         if (providedSchedulerParamIdx >= 0) {
-            result.visitVarInsn(ALOAD, providedSchedulerParamIdx + thisArgShift);
+            // Calculate the ACTUAL local variable index by summing sizes of preceding parameters
+            int schedulerParamVarIdx = thisArgShift;
+            for (int i = 0; i < providedSchedulerParamIdx; i++) {
+                schedulerParamVarIdx += originalArgTypes[i].getSize();
+            }
+            result.visitVarInsn(ALOAD, schedulerParamVarIdx);
         } else {
             result.visitInsn(ACONST_NULL);
         }
-        // Resolve by owner if non-static
+
+        // --- 2. Resolve Owner ---
         if (isStatic) {
             result.visitInsn(ACONST_NULL);
         } else {
             result.visitVarInsn(ALOAD, 0);
         }
-        // result.visitLdcInsn(Type.getObjectType(classNode.name));
+
+        // --- 3. Resolve Scheduler via Executor ---
         result.visitMethodInsn(
             INVOKESTATIC, METHOD_HANDLES_TYPE.getInternalName(), "lookup", 
             Type.getMethodDescriptor(METHOD_HANDLES_LOOKUP_TYPE), false
@@ -429,6 +454,11 @@ abstract public class AbstractAsyncMethodTransformer {
             Type.getMethodDescriptor(SCHEDULER_TYPE, SCHEDULER_TYPE, OBJECT_TYPE, METHOD_HANDLES_LOOKUP_TYPE, METHOD_DEFINITION_TYPE), false
         );
         
+        // --- 4. Store Resolved Scheduler ---
+        int schedulerVarIdx = Arrays.stream(originalArgTypes).mapToInt(a -> a.getSize()).sum() + thisArgShift;
+        result.visitVarInsn(ASTORE, schedulerVarIdx);
+        
+        // --- 5. Instantiate AsyncTask ---
         String constructorDesc = Type.getMethodDescriptor(
             Type.VOID_TYPE, 
             appendArray(
@@ -436,17 +466,13 @@ abstract public class AbstractAsyncMethodTransformer {
                 SCHEDULER_TYPE
             )
         );
-        int schedulerVarIdx = Arrays.stream(originalArgTypes).mapToInt(a -> a.getSize()).sum() + thisArgShift;
-        result.visitVarInsn(ASTORE, schedulerVarIdx);
         
         result.visitTypeInsn(NEW, asyncTaskClassName);
         result.visitInsn(DUP);
         if (!isStatic) {
-            // Reference to outer this
-            result.visitVarInsn(ALOAD, 0);
+            result.visitVarInsn(ALOAD, 0); // Reference to outer this
         }
 
-        // load all method arguments into stack
         int paramVarIdx = thisArgShift;
         for (int i = 0; i < originalArity; i++) {
             Type originalArgType = originalArgTypes[i];
@@ -454,42 +480,53 @@ abstract public class AbstractAsyncMethodTransformer {
             paramVarIdx += originalArgType.getSize();
         }
         
-        // load resolved scheduler
-        result.visitVarInsn(ALOAD, schedulerVarIdx);
-
+        result.visitVarInsn(ALOAD, schedulerVarIdx); // Load resolved scheduler
         result.visitMethodInsn(INVOKESPECIAL, asyncTaskClassName, "<init>", constructorDesc, false);
+        
         int methodVarIdx = schedulerVarIdx + 1;
         result.visitVarInsn(ASTORE, methodVarIdx);
 
-        result.visitVarInsn(ALOAD, methodVarIdx);
-        result.visitMethodInsn(
-            INVOKESTATIC, ASYNC_METHOD_EXECUTOR_TYPE.getInternalName(), "execute", 
-            Type.getMethodDescriptor(Type.VOID_TYPE, ABSTRACT_ASYNC_METHOD_TYPE), false
-        );
-
+        // --- 6. Handle Return Type (Fixed Opcodes and MaxLocals) ---
         Type returnType = Type.getReturnType(originalAsyncMethod.desc);
         boolean hasResult = !Type.VOID_TYPE.equals(returnType); 
+        
         if (hasResult) {
-            result.visitVarInsn(ALOAD, methodVarIdx);
-            result.visitFieldInsn(
-                GETFIELD, runnableBaseClass.getInternalName(), runnableFieldName, runnableFieldType.getDescriptor()
-            );
-            convertAsyncMethodResult(result, returnType);
-            result.visitInsn(ARETURN);
+            int returnVarIdx = methodVarIdx + 1;
+            boolean startNow = convertAsyncMethodResult(result, asyncTaskClassName, returnType, methodVarIdx, returnVarIdx);
+            
+            // Use getOpcode to safely handle any return type
+            result.visitVarInsn(returnType.getOpcode(ISTORE), returnVarIdx);
+
+            if (startNow) {
+                result.visitVarInsn(ALOAD, methodVarIdx);
+                result.visitMethodInsn(
+                    INVOKESTATIC, ASYNC_METHOD_EXECUTOR_TYPE.getInternalName(), "execute", 
+                    Type.getMethodDescriptor(Type.VOID_TYPE, ABSTRACT_ASYNC_METHOD_TYPE), false
+                );
+            }
+            
+            result.visitVarInsn(returnType.getOpcode(ILOAD), returnVarIdx);
+            result.visitInsn(returnType.getOpcode(IRETURN));
         } else {
+            result.visitVarInsn(ALOAD, methodVarIdx);
+            result.visitMethodInsn(
+                INVOKESTATIC, ASYNC_METHOD_EXECUTOR_TYPE.getInternalName(), "execute", 
+                Type.getMethodDescriptor(Type.VOID_TYPE, ABSTRACT_ASYNC_METHOD_TYPE), false
+            );
             result.visitInsn(RETURN);
         }
 
+        // --- 7. Finalize Method ---
         result.visitMaxs(
-            Math.max(4 /*to resolve scheduler*/, methodVarIdx + 2), // for constructor call (incl. scheduler + DUP)
-            methodVarIdx + 1 // params count + outer this (for non static) + resolved scheduler + methodRunnable
+            Math.max(4 /*to resolve scheduler*/, methodVarIdx + 2), // Stack size
+            methodVarIdx + 2 // Local vars count: Fixed off-by-one (need +2 because returnVarIdx = methodVarIdx + 1)
         );
 
         result.visitEnd();
         return result;
     }
     
-    abstract void convertAsyncMethodResult(MethodVisitor mv, Type returnType); 
+    abstract boolean convertAsyncMethodResult(MethodVisitor mv, String asyncTaskClassName, Type returnType, int methodVarIdx, int returnVarIdx); 
 
     protected Object[] findOwnerInvokeDynamic(AbstractInsnNode instruction, List<MethodNode> ownerMethods) {
         if (instruction instanceof InvokeDynamicInsnNode) {
@@ -515,15 +552,29 @@ abstract public class AbstractAsyncMethodTransformer {
         return null;
     }
 
-    protected void copyParameterAnnotations(MethodVisitor target, List<AnnotationNode>[] annotationsByIdx, boolean visible) {
-        if (null == annotationsByIdx) {
+    protected void copyParameterAnnotations(MethodVisitor target, MethodNode originalMethod, List<AnnotationNode>[] annotationsByIdx, boolean visible) {
+        if (null == annotationsByIdx || annotationsByIdx.length == 0) {
             return;
         }
-        for (int i = 0; i < annotationsByIdx.length; i++ ) {
+        
+        int totalParams = Type.getArgumentTypes(originalMethod.desc).length;
+        int annotatedParams = annotationsByIdx.length;
+        
+        // For lambda methods, javac only emits parameter annotations for the explicit 
+        // lambda parameters, which are located at the END of the synthetic method's parameter list.
+        // The captured variables are at the beginning and have no annotations.
+        int offset = totalParams - annotatedParams;
+        
+        // Pass totalParams so the array/attribute matches the full method signature
+        target.visitAnnotableParameterCount(totalParams, visible);
+
+        for (int i = 0; i < annotatedParams; i++) {
             List<AnnotationNode> annotations = annotationsByIdx[i];
-            if (null != annotations) {
-                int idx = 0;
-                annotations.forEach(an -> an.accept(target.visitParameterAnnotation(idx, an.desc, visible)) );
+            if (null != annotations && !annotations.isEmpty()) {
+                for (AnnotationNode an : annotations) {
+                    // Apply the offset to target the correct parameter index!
+                    an.accept(target.visitParameterAnnotation(offset + i, an.desc, visible));
+                }
             }
         }
     }
@@ -606,26 +657,68 @@ abstract public class AbstractAsyncMethodTransformer {
     }
     
     private int schedulerProviderParamIdx(MethodNode methodNode) {
-        int result = -1;
-        List<AnnotationNode>[] annotationBatches = visibleParameterAnnotationsOf(methodNode); 
-        if (null == annotationBatches) {
-            return -1;
+        // 1. Search Declaration Annotations (Standard for normal methods)
+        int idx = findInDeclarationAnnotations(methodNode, visibleParameterAnnotationsOf(methodNode));
+        if (idx < 0) {
+            idx = findInDeclarationAnnotations(methodNode, invisibleParameterAnnotationsOf(methodNode));
         }
-        int idx = 0;
-        for (List<AnnotationNode> annotations : annotationBatches) {
-            if (null != annotations) {
+        
+        // 2. Search Type Annotations (Required for lambda methods with @Target(TYPE_USE))
+        if (idx < 0) {
+            idx = findInTypeAnnotations(methodNode, visibleTypeAnnotationsOf(methodNode));
+        }
+        if (idx < 0) {
+            idx = findInTypeAnnotations(methodNode, invisibleTypeAnnotationsOf(methodNode));
+        }
+        
+        return idx;
+    }
+
+    private int findInDeclarationAnnotations(MethodNode methodNode, List<AnnotationNode>[] annotationBatches) {
+        if (annotationBatches == null || annotationBatches.length == 0) return -1;
+        
+        int totalParams = Type.getArgumentTypes(methodNode.desc).length;
+        int annotatedParams = annotationBatches.length;
+        
+        // Crucial for lambda methods: offset by the number of captured variables
+        int offset = totalParams - annotatedParams; 
+        
+        for (int i = 0; i < annotatedParams; i++) {
+            List<AnnotationNode> annotations = annotationBatches[i];
+            if (annotations != null) {
                 boolean found = annotations.stream().anyMatch(a -> SCHEDULER_PROVIDER_TYPE.getDescriptor().equals(a.desc));
                 if (found) {
-                    if (result < 0) {
-                        result = idx; 
-                    } else {
-                        throw new IllegalStateException("More than one parameter of " + methodNode.desc + " is annotated as @SchedulerProvider");
+                    return offset + i;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private int findInTypeAnnotations(MethodNode methodNode, List<TypeAnnotationNode> typeAnnotations) {
+        if (typeAnnotations == null || typeAnnotations.isEmpty()) return -1;
+        
+        int totalParams = Type.getArgumentTypes(methodNode.desc).length;
+        
+        for (TypeAnnotationNode tan : typeAnnotations) {
+            if (SCHEDULER_PROVIDER_TYPE.getDescriptor().equals(tan.desc)) {
+                
+                // Decode the TypeReference manually from the 32-bit integer
+                // The most significant byte contains the target_type (sort)
+                int sort = (tan.typeRef >>> 24) & 0xFF;
+                
+                // 0x16 (22) is TypeReference.METHOD_FORMAL_PARAMETER
+                if (sort == 0x16) { 
+                    // The second byte contains the formal_parameter_index
+                    int paramIdx = (tan.typeRef >>> 16) & 0xFF;
+                    
+                    if (paramIdx >= 0 && paramIdx < totalParams) {
+                        return paramIdx;
                     }
                 }
             }
-            idx++;
         }
-        return result;
+        return -1;
     }
     
     private void createAccessMethodsForAsyncMethod() {
@@ -1145,6 +1238,14 @@ abstract public class AbstractAsyncMethodTransformer {
                                                            Type.getMethodDescriptor(SCHEDULER_TYPE), 
                                                            false));
                     return true;
+                case "context":
+                    newInstructions.add(new VarInsnNode(ALOAD, 0));
+                    newInstructions.add(new MethodInsnNode(INVOKEVIRTUAL, 
+                                                           generatedRunnableType.getInternalName(),
+                                                           "context", 
+                                                           Type.getMethodDescriptor(OBJECT_TYPE), 
+                                                           false));
+                    return true;                    
                 case "throwing":
                     int exceptionTypesCount = Type.getArgumentTypes(min.desc).length;
                     // POP-out method arguments from stack
@@ -1155,8 +1256,12 @@ abstract public class AbstractAsyncMethodTransformer {
             }
         } else if (optimizeSequenceNext(newInstructions, min)) {
             return true;
+        } else if (handleGenerator(newInstructions, min, generatedRunnableType)) {
+            return true;
+        } else if (handleContext(newInstructions, min, generatedRunnableType)) {
+            return true;
         }
-        return handleGenerator(newInstructions, min, generatedRunnableType);
+        return false;
     }
     
     private boolean handleAwait(InsnList newInstructions, MethodInsnNode min) {
@@ -1185,7 +1290,7 @@ abstract public class AbstractAsyncMethodTransformer {
     
     private boolean handleGenerator(InsnList newInstructions, MethodInsnNode min, Type generatedRunnableType) {
         ReactiveExtension rxe;
-        if (min.getOpcode() == INVOKESTATIC && "generator".equals(min.name) &&
+        if (min.getOpcode() == INVOKESTATIC &&
             (rxe = checkExtensionGeneratorCall(min)) != null) {
             
             newInstructions.add(new VarInsnNode(ALOAD, 0));
@@ -1198,8 +1303,32 @@ abstract public class AbstractAsyncMethodTransformer {
             newInstructions.add(
                     new MethodInsnNode(INVOKESTATIC, 
                                        rxe.implementationInternalName(), 
-                                       "__convert", 
+                                       "__" + rxe.methodOrDefault("generator"), 
                                        Type.getMethodDescriptor(AsyncGeneratorMethodTransformer.ASYNC_GENERATOR_TYPE, rxe.reactiveType, SCHEDULER_TYPE), 
+                                       false));
+            return true;
+        } else {
+            return false;
+        }
+    }
+    
+    private boolean handleContext(InsnList newInstructions, MethodInsnNode min, Type generatedRunnableType) {
+        ReactiveExtension rxe;
+        if (min.getOpcode() == INVOKESTATIC && 
+            (rxe = checkExtensionContextCall(min)) != null) {
+            
+            newInstructions.add(new VarInsnNode(ALOAD, 0));
+            newInstructions.add(new MethodInsnNode(INVOKEVIRTUAL, 
+                                                   generatedRunnableType.getInternalName(),
+                                                   "context", 
+                                                   Type.getMethodDescriptor(OBJECT_TYPE), 
+                                                   false));    
+            
+            newInstructions.add(
+                    new MethodInsnNode(INVOKESTATIC, 
+                                       rxe.implementationInternalName(), 
+                                       "__" + rxe.methodOrDefault("context"), 
+                                       Type.getMethodDescriptor(rxe.reactiveType, OBJECT_TYPE), 
                                        false));
             return true;
         } else {
@@ -1221,49 +1350,27 @@ abstract public class AbstractAsyncMethodTransformer {
 
     
     private boolean isExtensionAsyncCall(MethodInsnNode min) {
-        ReactiveExtension rxe = classState.getExtension(min.owner, ReactiveTypeCardinality.ONE);
-        //return null != rxe && isValidExtensionAsyncSignature(min, rxe.reactiveType, rxe.method);
+        ReactiveExtension rxe = classState.getExtension(min.owner, ReactiveMethodType.SINGLE_ITEM);
         return null != rxe && isValidExtensionSignature(min, rxe.method, rxe.reactiveType, OBJECT_TYPE);
     }
     
     private ReactiveExtension checkExtensionAwaitCall(MethodInsnNode min) {
-        ReactiveExtension rxe = classState.getExtension(min.owner, ReactiveTypeCardinality.ONE);
-        //return rxe != null && isValidExtensionAwaitSignature(min);
+        ReactiveExtension rxe = classState.getExtension(min.owner, ReactiveMethodType.SINGLE_ITEM);
         return rxe != null && isValidExtensionSignature(min, "await", OBJECT_TYPE, rxe.reactiveType)
                ? rxe : null;
     }
     
     private ReactiveExtension checkExtensionGeneratorCall(MethodInsnNode min) {
-        ReactiveExtension rxe = classState.getExtension(min.owner, ReactiveTypeCardinality.MANY);
-        return null != rxe && isValidExtensionSignature(min, "generator", ASYNC_GENERATOR_TYPE, rxe.reactiveType)
+        ReactiveExtension rxe = classState.getExtension(min.owner, ReactiveMethodType.MULTIPLE_ITEMS);
+        return null != rxe && isValidExtensionSignature(min, rxe.methodOrDefault("generator"), ASYNC_GENERATOR_TYPE, rxe.reactiveType)
                ? rxe : null;
     }
     
-    /*
-    private static boolean isValidExtensionAwaitSignature(MethodInsnNode min) {
-        boolean valid =
-        !min.itf &&
-        min.getOpcode() == INVOKESTATIC &&
-        "await".equals(min.name);
-        if (!valid) {
-            return false;
-        }
-        Type args[] = Type.getArgumentTypes(min.desc);
-        return args.length == 1 && OBJECT_TYPE.equals(Type.getReturnType(min.desc));
+    private ReactiveExtension checkExtensionContextCall(MethodInsnNode min) {
+        ReactiveExtension rxe = classState.getExtension(min.owner, ReactiveMethodType.CONTEXT);
+        return rxe != null && isValidExtensionSignature(min, rxe.methodOrDefault("context"), rxe.reactiveType, null)
+               ? rxe : null;
     }
-    
-    private static boolean isValidExtensionAsyncSignature(MethodInsnNode min, Type resultType, String expectedMethodName) {
-        boolean valid =
-        !min.itf &&
-        min.getOpcode() == INVOKESTATIC &&
-        expectedMethodName.equals(min.name);
-        if (!valid) {
-            return false;
-        }
-        Type args[] = Type.getArgumentTypes(min.desc);
-        return args.length == 1 && resultType.equals(Type.getReturnType(min.desc));
-    }
-    */
     
     private static boolean isValidExtensionSignature(MethodInsnNode min, 
                                                      String expectedMethodName,
@@ -1277,8 +1384,8 @@ abstract public class AbstractAsyncMethodTransformer {
             return false;
         }
         Type args[] = Type.getArgumentTypes(min.desc);
-        return args.length == 1 && 
-               resultType.equals(Type.getReturnType(min.desc)) &&
-               args[0].equals(argumentType);
+        return (args.length == 0 && argumentType == null || args.length == 1 && args[0].equals(argumentType)) 
+               && 
+               resultType.equals(Type.getReturnType(min.desc));
     }
 }

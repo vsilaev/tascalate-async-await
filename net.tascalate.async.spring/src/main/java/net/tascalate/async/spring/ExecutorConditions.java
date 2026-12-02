@@ -29,7 +29,7 @@ import org.springframework.context.annotation.ConditionContext;
 import org.springframework.core.env.Environment;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 
-class ExecutorConditions {
+public final class ExecutorConditions {
     
     private ExecutorConditions() {
         
@@ -91,7 +91,7 @@ class ExecutorConditions {
     private static final String USE_VIRTUAL_THREADS_PROPERTY =
             "async-await.executor.use-virtual-threads";
     
-    private static int JAVA_VERSION;
+    public static final int JAVA_VERSION;
     static {
         JAVA_VERSION = javaVersion();
     }

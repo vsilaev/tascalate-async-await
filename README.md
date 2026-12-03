@@ -424,9 +424,9 @@ import net.tascalate.async.async;
     async.yield( "Start" ); // Yield ready value
 
     // Yield pending values    
-    async.yield( asyncProduceValue("A") );
-    async.yield( asyncProduceValue("B") );
-    async.yield( asyncProduceValue("C") );
+    async.yield( asyncProduceValue("A", 150) );
+    async.yield( asyncProduceValue("B", 200) );
+    async.yield( asyncProduceValue("C", 170) );
 
     /* Sequence<CompletionStage<String>> */ 
     var stringsDEF = AsyncGenerator.readyFirst(
@@ -452,11 +452,6 @@ import net.tascalate.async.async;
         async.yield( asyncProduceValue(v, 50) );
     }
     return async.yield();
-}
-
-// Helper functions to emulate asynchronously produced values   
-<T> CompletionStage<T> asyncProduceValue(T  v) {
-    return asyncProduceValue(v, 0L);
 }
 
 <T> CompletionStage<T> asyncProduceValue(T v, long  delayMillis) {

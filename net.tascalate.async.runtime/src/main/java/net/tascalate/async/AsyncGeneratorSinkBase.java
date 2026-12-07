@@ -89,7 +89,7 @@ abstract class AsyncGeneratorSinkBase<T> {
     }
     
     AsyncGenerator<T> start(Scheduler scheduler) {
-        Scheduler resolvedScheduler = AsyncMethodExecutor.currentScheduler(scheduler, this, MethodHandles.lookup(), MD_START);
+        Scheduler resolvedScheduler = AsyncMethodExecutor.currentScheduler(scheduler, this, null, MethodHandles.lookup(), MD_START);
         AsyncGeneratorMethod<T> method = new AsyncGeneratorMethod<T>(resolvedScheduler) {
             @Override
             protected @suspendable void doRun() throws Throwable {

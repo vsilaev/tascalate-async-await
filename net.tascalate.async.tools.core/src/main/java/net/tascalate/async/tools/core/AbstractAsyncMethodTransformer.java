@@ -79,6 +79,8 @@ abstract public class AbstractAsyncMethodTransformer {
     static final Type COMPLETABLE_FUTURE_TYPE = Type.getObjectType("java/util/concurrent/CompletableFuture");
     static final Type TASCALATE_PROMISE_TYPE  = Type.getObjectType("net/tascalate/concurrent/Promise");
 
+    static final Type ASYNC_LAMBDA_INTERFACE_TYPE       = Type.getObjectType("net/tascalate/async/AsyncLambda");
+    static final Type ASYNC_LAMBDA_IMPLEMENTATION_TYPE  = Type.getObjectType("net/tascalate/async/__AsyncLambda");
     
     protected final static Type SUSPENDABLE_ANNOTATION_TYPE = Type.getObjectType("net/tascalate/async/suspendable");
     protected final static Type COMPLETION_STAGE_TYPE       = Type.getObjectType("java/util/concurrent/CompletionStage");
@@ -442,6 +444,12 @@ abstract public class AbstractAsyncMethodTransformer {
         } else {
             result.visitVarInsn(ALOAD, 0);
         }
+        
+        if (AsyncAwaitClassState.isAsyncLambda(originalAsyncMethod)) {
+            result.visitVarInsn(ALOAD, isStatic ? 0 : 1);
+        } else {
+            result.visitInsn(ACONST_NULL);
+        }
 
         // --- 3. Resolve Scheduler via Executor ---
         result.visitMethodInsn(
@@ -451,7 +459,10 @@ abstract public class AbstractAsyncMethodTransformer {
         result.visitFieldInsn(Opcodes.GETSTATIC, asyncTaskClassName, "__METHOD_DEFINITION", METHOD_DEFINITION_TYPE.getDescriptor());
         result.visitMethodInsn(
             INVOKESTATIC, ASYNC_METHOD_EXECUTOR_TYPE.getInternalName(), "currentScheduler", 
-            Type.getMethodDescriptor(SCHEDULER_TYPE, SCHEDULER_TYPE, OBJECT_TYPE, METHOD_HANDLES_LOOKUP_TYPE, METHOD_DEFINITION_TYPE), false
+            Type.getMethodDescriptor(SCHEDULER_TYPE, 
+                SCHEDULER_TYPE, OBJECT_TYPE, AsyncAwaitClassState.ASYNC_LAMBDA_CALL_TYPE, METHOD_HANDLES_LOOKUP_TYPE, METHOD_DEFINITION_TYPE
+            ), 
+            false
         );
         
         // --- 4. Store Resolved Scheduler ---
@@ -518,7 +529,7 @@ abstract public class AbstractAsyncMethodTransformer {
 
         // --- 7. Finalize Method ---
         result.visitMaxs(
-            Math.max(4 /*to resolve scheduler*/, methodVarIdx + 2), // Stack size
+            Math.max(5 /*to resolve scheduler*/, methodVarIdx + 2), // Stack size
             methodVarIdx + 2 // Local vars count: Fixed off-by-one (need +2 because returnVarIdx = methodVarIdx + 1)
         );
 
@@ -1219,6 +1230,10 @@ abstract public class AbstractAsyncMethodTransformer {
         if (handleAwait(newInstructions, min)) {
             return true;
         }
+        
+        if (handleAsyncLambdaCall(newInstructions, min)) {
+            return true;
+        }
 
         if (min.getOpcode() == INVOKESTATIC && CALL_CONTEXT_NAME.equals(min.owner)) {
             switch (min.name) {
@@ -1288,6 +1303,30 @@ abstract public class AbstractAsyncMethodTransformer {
         }
     }
     
+    private boolean handleAsyncLambdaCall(InsnList newInstructions, MethodInsnNode min) {
+        ReactiveExtension rxe = null;
+        if (min.getOpcode() == INVOKEVIRTUAL && ASYNC_LAMBDA_INTERFACE_TYPE.getInternalName().equals(min.owner) ||
+            (rxe = classState.getExtension(min.owner, ReactiveMethodType.LAMBDA)) != null) {
+            newInstructions.add(new VarInsnNode(ALOAD, 0));
+            
+            Type[] originalArgs = Type.getArgumentTypes(min.desc);
+            Type[] args = new Type[originalArgs.length + 2];
+            args[0] = null == rxe ? ASYNC_LAMBDA_INTERFACE_TYPE : rxe.interfaceType;
+            System.arraycopy(originalArgs, 0, args, 1, originalArgs.length);
+            args[args.length - 1] = ABSTRACT_ASYNC_METHOD_TYPE;
+
+            
+            newInstructions.add(new MethodInsnNode(INVOKESTATIC,
+                                                   null == rxe ? ASYNC_LAMBDA_IMPLEMENTATION_TYPE.getInternalName()
+                                                               : rxe.implementationInternalName(),
+                                                   "__" + min.name,
+                                                   Type.getMethodDescriptor(Type.getReturnType(min.desc), args),
+                                                   false));
+            return true;
+        }
+        return false;
+    }
+    
     private boolean handleGenerator(InsnList newInstructions, MethodInsnNode min, Type generatedRunnableType) {
         ReactiveExtension rxe;
         if (min.getOpcode() == INVOKESTATIC &&
@@ -1300,11 +1339,12 @@ abstract public class AbstractAsyncMethodTransformer {
                                                    Type.getMethodDescriptor(SCHEDULER_TYPE), 
                                                    false));    
             
+            Type[] originalArgs = Type.getArgumentTypes(min.desc);
             newInstructions.add(
                     new MethodInsnNode(INVOKESTATIC, 
                                        rxe.implementationInternalName(), 
                                        "__" + rxe.methodOrDefault("generator"), 
-                                       Type.getMethodDescriptor(AsyncGeneratorMethodTransformer.ASYNC_GENERATOR_TYPE, rxe.reactiveType, SCHEDULER_TYPE), 
+                                       Type.getMethodDescriptor(AsyncGeneratorMethodTransformer.ASYNC_GENERATOR_TYPE, appendArray(originalArgs, SCHEDULER_TYPE)),
                                        false));
             return true;
         } else {
@@ -1384,7 +1424,7 @@ abstract public class AbstractAsyncMethodTransformer {
             return false;
         }
         Type args[] = Type.getArgumentTypes(min.desc);
-        return (args.length == 0 && argumentType == null || args.length == 1 && args[0].equals(argumentType)) 
+        return (args.length == 0 && argumentType == null || args.length >= 1 && args[0].equals(argumentType)) 
                && 
                resultType.equals(Type.getReturnType(min.desc));
     }

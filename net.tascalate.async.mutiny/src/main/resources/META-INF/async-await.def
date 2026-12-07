@@ -1,3 +1,4 @@
 1:io.smallrye.mutiny.Uni=net.tascalate.async.mutiny.MutinyCallContext#uni
 M:io.smallrye.mutiny.Multi=net.tascalate.async.mutiny.MutinyCallContext#generator
 C:io.smallrye.mutiny.Context=net.tascalate.async.mutiny.MutinyCallContext#mutinyContext
+L:io.smallrye.mutiny.ignore.type=net.tascalate.async.mutiny.MutinyMethods

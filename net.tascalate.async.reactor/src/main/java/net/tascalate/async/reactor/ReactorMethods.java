@@ -31,69 +31,75 @@ import net.tascalate.async.AsyncLambda.F3;
 import net.tascalate.async.AsyncLambda.F4;
 import net.tascalate.async.AsyncLambda.F5;
 import net.tascalate.async.AsyncLambda.F6;
-
+import net.tascalate.async.core.InternalCallContext;
+import net.tascalate.async.__AsyncLambda;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.util.context.ContextView;
 
-public class ReactorLambda {
+public final class ReactorMethods {
     
-    protected ReactorLambda() {}
+    ReactorMethods() {}
     
     public final <T, F extends Mono<T>> F mono(F1<Call, ? extends F> call) {
-        return call.apply(null);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL);
     }
 
     public final <P1, T, F extends Mono<T>> F mono(F2<Call, ? super P1, ? extends F> call,
                                                    P1 p1) {
-        return call.apply(null, p1);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1);
     }
 
     public final <P1, P2, T, F extends Mono<T>> F mono(F3<Call, ? super P1, ? super P2, ? extends F> call,
                                                        P1 p1, P2 p2) {
-        return call.apply(null, p1, p2);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2);
     }
 
     public final <P1, P2, P3, T, F extends Mono<T>> F mono(F4<Call, ? super P1, ? super P2, ? super P3, ? extends F> call,
                                                            P1 p1, P2 p2, P3 p3) {
-        return call.apply(null, p1, p2, p3);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2, p3);
     }
 
     public final <P1, P2, P3, P4, T, F extends Mono<T>> F mono(F5<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? extends F> call,
                                                                P1 p1, P2 p2, P3 p3, P4 p4) {
-        return call.apply(null, p1, p2, p3, p4);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2, p3, p4);
     }
 
     public final <P1, P2, P3, P4, P5, T, F extends Mono<T>> F mono(F6<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? super P5, ? extends F> call,
                                                                    P1 p1, P2 p2, P3 p3, P4 p4, P5 p5) {
-        return call.apply(null, p1, p2, p3, p4, p5);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2, p3, p4, p5);
     }
 
     public final <T, F extends Flux<T>> F flux(F1<Call, ? extends F> call) {
-        return call.apply(null);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL);
     }
 
     public final <P1, T, F extends Flux<T>> F flux(F2<Call, ? super P1, ? extends F> call,
                                                    P1 p1) {
-        return call.apply(null, p1);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1);
     }
 
     public final <P1, P2, T, F extends Flux<T>> F flux(F3<Call, ? super P1, ? super P2, ? extends F> call,
                                                        P1 p1, P2 p2) {
-        return call.apply(null, p1, p2);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2);
     }
 
     public final <P1, P2, P3, T, F extends Flux<T>> F flux(F4<Call, ? super P1, ? super P2, ? super P3, ? extends F> call,
                                                            P1 p1, P2 p2, P3 p3) {
-        return call.apply(null, p1, p2, p3);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2, p3);
     }
 
     public final <P1, P2, P3, P4, T, F extends Flux<T>> F flux(F5<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? extends F> call,
                                                                P1 p1, P2 p2, P3 p3, P4 p4) {
-        return call.apply(null, p1, p2, p3, p4);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2, p3, p4);
     }
     
     public final <P1, P2, P3, P4, P5, T, F extends Flux<T>> F flux(F6<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? super P5, ? extends F> call,
                                                                    P1 p1, P2 p2, P3 p3, P4 p4, P5 p5) {
-        return call.apply(null, p1, p2, p3, p4, p5);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2, p3, p4, p5);
+    }
+    
+    public final ContextView context() {
+        return __ReactorCallContext.__reactorContext(InternalCallContext.context(true));
     }
 }

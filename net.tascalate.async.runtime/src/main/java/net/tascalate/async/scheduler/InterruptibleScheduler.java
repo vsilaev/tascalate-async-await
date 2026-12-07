@@ -29,13 +29,11 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
-import java.util.function.Function;
 
 import net.tascalate.async.core.CompletionStageHelper;
 import net.tascalate.async.core.RestrictedCompletableFuture;
 
-public class InterruptibleScheduler extends AbstractExecutorScheduler<ExecutorService>
-                                    implements ContextualizerOwner {
+public class InterruptibleScheduler extends AbstractExecutorScheduler<ExecutorService> {
     
     public InterruptibleScheduler(ExecutorService executor) {
         this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), null);
@@ -45,11 +43,11 @@ public class InterruptibleScheduler extends AbstractExecutorScheduler<ExecutorSe
         this(executor, characteristics, null);
     }
 
-    public InterruptibleScheduler(ExecutorService executor, Function<? super Runnable, ? extends Runnable> contextualizer) {
+    public InterruptibleScheduler(ExecutorService executor, Contextualizer contextualizer) {
         this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), contextualizer);
     }   
     
-    public InterruptibleScheduler(ExecutorService executor, Set<Characteristics> characteristics, Function<? super Runnable, ? extends Runnable> contextualizer) {
+    public InterruptibleScheduler(ExecutorService executor, Set<Characteristics> characteristics, Contextualizer contextualizer) {
         super(executor, ensureInterruptibleCharacteristic(characteristics), contextualizer);
     }
     

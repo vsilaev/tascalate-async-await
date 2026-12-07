@@ -24,6 +24,8 @@
  */
 package net.tascalate.async.spring.webflux;
 
+import java.util.function.Function;
+
 import org.springframework.web.server.ServerWebExchange;
 
 import net.tascalate.async.Scheduler;
@@ -75,6 +77,14 @@ final class WebFluxData {
     }
     
     static Runnable contextualize(Runnable code, boolean needScheduler, boolean needExchange, boolean needContext) {
+        return HOLDER.contextualize(code, needScheduler, needExchange, needContext);
+    }
+    
+    static <T, R> Function<T, R> contextualize(Function<T, R> code) {
+        return HOLDER.contextualize(code);
+    }
+    
+    static <T, R> Function<T, R> contextualize(Function<T, R> code, boolean needScheduler, boolean needExchange, boolean needContext) {
         return HOLDER.contextualize(code, needScheduler, needExchange, needContext);
     }
 }

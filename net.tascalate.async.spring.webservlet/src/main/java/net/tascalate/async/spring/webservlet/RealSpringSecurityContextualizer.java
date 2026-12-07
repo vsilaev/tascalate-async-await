@@ -24,18 +24,22 @@
  */
 package net.tascalate.async.spring.webservlet;
 
+import java.util.function.Function;
+
 import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-class RealSpringSecurityContextualizer extends SpringSecurityContextualizer {
+import net.tascalate.async.scheduler.Contextualizer;
+
+class RealSpringSecurityContextualizer implements Contextualizer {
     
     private RealSpringSecurityContextualizer() {
         
     }
 
     @Override 
-    Runnable contextualize(Runnable code) {
+    public Runnable contextualize(Runnable code) {
         SecurityContext ctx = SecurityContextHolder.getContext();
         if (null != ctx) {
             return DelegatingSecurityContextRunnable.create(code, ctx);
@@ -43,7 +47,18 @@ class RealSpringSecurityContextualizer extends SpringSecurityContextualizer {
             return code;
         }
     }
+
+
+    @Override 
+    public <T, R> Function<T, R> contextualize(Function<T, R> code) {
+        SecurityContext ctx = SecurityContextHolder.getContext();
+        if (null != ctx) {
+            return DelegatingSecurityContextApplicable.create(code, ctx);
+        } else {
+            return code;
+        }
+    }
     
-    static final SpringSecurityContextualizer INSTANCE = new RealSpringSecurityContextualizer();
+    static final Contextualizer INSTANCE = new RealSpringSecurityContextualizer();
 
 }

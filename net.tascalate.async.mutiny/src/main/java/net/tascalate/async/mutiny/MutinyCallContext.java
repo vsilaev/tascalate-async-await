@@ -24,28 +24,22 @@
  */
 package net.tascalate.async.mutiny;
 
-import java.util.concurrent.CompletionStage;
-
 import io.smallrye.mutiny.Context;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 import net.tascalate.async.AsyncGenerator;
-import net.tascalate.async.CallContext;
-import net.tascalate.async.Scheduler;
 import net.tascalate.async.suspendable;
-import net.tascalate.async.core.AsyncGeneratorMethod;
 import net.tascalate.async.core.AsyncMethodExecutor;
-import net.tascalate.async.core.AsyncTaskMethod;
 import net.tascalate.async.core.InternalCallContext;
 
 public final class MutinyCallContext {
     
     private MutinyCallContext() {}
     
-    public static final MutinyLambda mutiny = new MutinyLambda();
+    public static final MutinyMethods mutiny = new MutinyMethods();
 
     public static @suspendable <T> T await(Uni<T> uni) {
-        return AsyncMethodExecutor.await(__convert(uni));
+        return AsyncMethodExecutor.await(__MutinyCallContext.__convert(uni));
     }
 
     // Synonym for async in "return async(value)" 
@@ -65,42 +59,15 @@ public final class MutinyCallContext {
     }
     
     public static <T> AsyncGenerator<T> generator(Multi<? extends T> multi) {
-        return __generator(multi, CallContext.scheduler());
+        return __MutinyCallContext.__generator(multi, InternalCallContext.scheduler(true));
+    }
+    
+    public static <T> AsyncGenerator<T> generator(Multi<? extends T> multi, long batchSize) {
+        return __MutinyCallContext.__generator(multi, batchSize, InternalCallContext.scheduler(true));
     }
     
     public static Context mutinyContext() {
-        return __mutinyContext(InternalCallContext.context(true)); 
-    }
-    
-    public static <T> AsyncGenerator<T> __generator(Multi<? extends T> multi, Scheduler scheduler) {
-        return MutinyAsyncAwaitBridge.createGenerator(multi, scheduler);
-    }
-    
-    public static Context __mutinyContext(Object context) {
-        return null == context ? Context.empty() : (Context)context;
-    }
-    
-    // For await
-    public static <T> CompletionStage<T> __convert(Uni<T> uni) {
-        return MutinyAsyncAwaitBridge.promise(uni);
-    }
-    
-    // For single result
-    public static <T> Uni<T> __convert(AsyncTaskMethod<T> proto, Uni<T> nil) {
-        return Uni.createFrom().context(ctx -> {
-            AsyncTaskMethod<T> method = proto.clone();
-            method.startNow(ctx);
-            return MutinyAsyncAwaitBridge.uni(method.future());
-        });
-    }
-    
-    // For multiple results
-    public static <T> Multi<T> __convert(AsyncGeneratorMethod<T> proto, Multi<T> nil) {
-        return MutinyAsyncAwaitBridge.doCreateMulti((sink, ctx) -> {
-            AsyncGeneratorMethod<T> method = proto.clone();
-            method.startNow(ctx);
-            return method.generator().lazyFetch(sink::emit);
-        }, false);
+        return __MutinyCallContext.__mutinyContext(InternalCallContext.context(true)); 
     }
     
     static <R> R methodCallMustBeReplaced() {

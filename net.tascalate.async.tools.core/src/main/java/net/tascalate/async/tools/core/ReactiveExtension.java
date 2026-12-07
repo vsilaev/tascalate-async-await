@@ -35,22 +35,24 @@ final class ReactiveExtension {
     
     final ReactiveMethodType methodType;
     final Type reactiveType;
-    final Type implementation;
+    final Type interfaceType;
+    final Type implementationType;
     final String method;
     final boolean runDirect;
     final URL declaringResource;
     
-    ReactiveExtension(ReactiveMethodType methodType, Type reactiveType, Type implementation, String method, boolean runDirect, URL declaringResource) {
+    ReactiveExtension(ReactiveMethodType methodType, Type reactiveType, Type interfaceType, String method, boolean runDirect, URL declaringResource) {
         this.methodType = methodType;
         this.reactiveType = reactiveType;
-        this.implementation = implementation;
+        this.interfaceType = interfaceType;
+        this.implementationType = implementationForInterface(interfaceType);
         this.method = method;
         this.declaringResource = declaringResource;
         this.runDirect = runDirect;
     }
     
     String implementationInternalName() {
-        return implementation.getInternalName();
+        return implementationType.getInternalName();
     }
     
     String methodOrDefault(String defaultMethodName) {
@@ -69,16 +71,7 @@ final class ReactiveExtension {
             ));
         }
         String methodTypeText = m.group(1);
-        ReactiveMethodType methodType;
-        if ("1".equals(methodTypeText)) {
-            methodType = ReactiveMethodType.SINGLE_ITEM;
-        } else if ("M".equalsIgnoreCase(methodTypeText)) {
-            methodType = ReactiveMethodType.MULTIPLE_ITEMS;
-        } else if ("C".equalsIgnoreCase(methodTypeText)) {
-            methodType = ReactiveMethodType.CONTEXT;
-        } else {
-            throw new IllegalStateException("Unexpected reactive type cardinality: " + methodTypeText);
-        }
+        ReactiveMethodType methodType = ReactiveMethodType.findBySettingsKey(methodTypeText);
         String reactiveType = m.group(2).replace('.', '/');
         String implementation = m.group(3).replace('.', '/');
         String method = m.groupCount() > 3 ? m.group(4) : null;
@@ -91,6 +84,18 @@ final class ReactiveExtension {
         return new ReactiveExtension(methodType, Type.getObjectType(reactiveType), Type.getObjectType(implementation), method, runDirect, declaringResource);
     }
     
+    private static Type implementationForInterface(Type interfaceType) {
+        String name = interfaceType.getInternalName();
+        int lastSlashIdx = name.lastIndexOf('/');
+        String result;
+        if (lastSlashIdx < 0) {
+            result = "__" + name;
+        } else {
+            result = name.substring(0, lastSlashIdx + 1) + "__" + name.substring(lastSlashIdx + 1); 
+        }
+        return Type.getObjectType(result);
+    }
+    
     private static final Pattern PATTERN = Pattern.compile(
-        "^\\s*(1|M|C)\\s*\\:\\s*((?:[a-zA-Z_$][a-zA-Z\\d_$]*\\.)*[a-zA-Z_$][a-zA-Z\\d_$]*)\\s*=\\s*((?:[a-zA-Z_$][a-zA-Z\\d_$]*\\.)*[a-zA-Z_$][a-zA-Z\\d_$]*)(?:\\s*#\\s*([a-zA-Z_$][a-zA-Z\\d_$]*))?(\\!)?$");
+        "^\\s*(1|M|C|L)\\s*\\:\\s*((?:[a-zA-Z_$][a-zA-Z\\d_$]*\\.)*[a-zA-Z_$][a-zA-Z\\d_$]*)\\s*=\\s*((?:[a-zA-Z_$][a-zA-Z\\d_$]*\\.)*[a-zA-Z_$][a-zA-Z\\d_$]*)(?:\\s*#\\s*([a-zA-Z_$][a-zA-Z\\d_$]*))?(\\!)?$");
 }

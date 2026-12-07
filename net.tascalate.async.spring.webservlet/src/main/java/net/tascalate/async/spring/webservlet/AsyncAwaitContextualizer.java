@@ -34,13 +34,14 @@ import org.springframework.web.context.request.RequestContextHolder;
 
 import net.tascalate.async.Scheduler;
 import net.tascalate.async.resolver.scoped.SchedulerScope;
+import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.spring.AsyncAwaitContextItem;
 import net.tascalate.async.spring.scope.AsyncExecutionScope;
 
-class AsyncAwaitContextualizer implements Function<Runnable, Runnable> {
+class AsyncAwaitContextualizer implements Contextualizer {
 
     @Override
-    public Runnable apply(Runnable code) {
+    public Runnable contextualize(Runnable code) {
         Runnable xcode = code;
 
         xcode = AsyncExecutionScope.instance().contextualize(xcode);
@@ -57,32 +58,79 @@ class AsyncAwaitContextualizer implements Function<Runnable, Runnable> {
         return xcode;
     }
     
-    static Function<Runnable, Runnable> propagate(Set<AsyncAwaitContextItem> items) {
-        if (null == items || items.isEmpty()) {
-            return Function.identity();
+    @Override
+    public <T, R> Function<T, R> contextualize(Function<T, R> code) {
+        Function<T, R> xcode = code;
+
+        xcode = AsyncExecutionScope.instance().contextualize(xcode);
+        
+        Scheduler scheduler = SchedulerScope.DEFAULTS.currentScheduler();
+        if (null != scheduler) {
+            Function<T, R> delegate = xcode;
+            xcode = param -> SchedulerScope.DEFAULTS.supplyWith(scheduler, () -> delegate.apply(param));
         }
-        return code -> {
-            Runnable xcode = code;
-            if (items.contains(AsyncAwaitContextItem.ASYNC_SCOPE)) {
-                xcode = AsyncExecutionScope.instance().contextualize(xcode);
-            }
+        
+        xcode = propagate(xcode, REQUEST_ATTRIBUTES, LOCALE_CONTEXT);
+        xcode = SpringSecurityContextualizer.INSTANCE.contextualize(xcode);
+        
+        return xcode;
+    }
+    
+    static Contextualizer propagate(Set<AsyncAwaitContextItem> items) {
+        if (null == items || items.isEmpty()) {
+            return Contextualizer.NOP;
+        }
+        return new Contextualizer() {
             
-            if (items.contains(AsyncAwaitContextItem.SCHEDULER)) {
-                Scheduler scheduler = SchedulerScope.DEFAULTS.currentScheduler();
-                if (null != scheduler) {
-                    Runnable delegate = xcode;
-                    xcode = () -> SchedulerScope.DEFAULTS.runWith(scheduler, delegate);
+            @Override
+            public Runnable contextualize(Runnable code) {
+                Runnable xcode = code;
+                if (items.contains(AsyncAwaitContextItem.ASYNC_SCOPE)) {
+                    xcode = AsyncExecutionScope.instance().contextualize(xcode);
                 }
+                
+                if (items.contains(AsyncAwaitContextItem.SCHEDULER)) {
+                    Scheduler scheduler = SchedulerScope.DEFAULTS.currentScheduler();
+                    if (null != scheduler) {
+                        Runnable delegate = xcode;
+                        xcode = () -> SchedulerScope.DEFAULTS.runWith(scheduler, delegate);
+                    }
+                }
+                
+                xcode = propagate(xcode, items.contains(AsyncAwaitContextItem.REQUEST)      ? REQUEST_ATTRIBUTES : null,
+                                         items.contains(AsyncAwaitContextItem.MISC_CONTEXT) ? LOCALE_CONTEXT : null);
+                
+                if (items.contains(AsyncAwaitContextItem.SECURITY_CONTEXT)) {
+                    xcode = SpringSecurityContextualizer.INSTANCE.contextualize(xcode);
+                }
+                
+                return xcode;
             }
             
-            xcode = propagate(xcode, items.contains(AsyncAwaitContextItem.REQUEST)      ? REQUEST_ATTRIBUTES : null,
-                                     items.contains(AsyncAwaitContextItem.MISC_CONTEXT) ? LOCALE_CONTEXT : null);
-            
-            if (items.contains(AsyncAwaitContextItem.SECURITY_CONTEXT)) {
-                xcode = SpringSecurityContextualizer.INSTANCE.contextualize(xcode);
+            @Override
+            public <T, R> Function<T, R> contextualize(Function<T, R> code) {
+                Function<T, R> xcode = code;
+                if (items.contains(AsyncAwaitContextItem.ASYNC_SCOPE)) {
+                    xcode = AsyncExecutionScope.instance().contextualize(xcode);
+                }
+                
+                if (items.contains(AsyncAwaitContextItem.SCHEDULER)) {
+                    Scheduler scheduler = SchedulerScope.DEFAULTS.currentScheduler();
+                    if (null != scheduler) {
+                        Function<T, R> delegate = xcode;
+                        xcode = param -> SchedulerScope.DEFAULTS.supplyWith(scheduler, () -> delegate.apply(param));
+                    }
+                }
+                
+                xcode = propagate(xcode, items.contains(AsyncAwaitContextItem.REQUEST)      ? REQUEST_ATTRIBUTES : null,
+                                         items.contains(AsyncAwaitContextItem.MISC_CONTEXT) ? LOCALE_CONTEXT : null);
+                
+                if (items.contains(AsyncAwaitContextItem.SECURITY_CONTEXT)) {
+                    xcode = SpringSecurityContextualizer.INSTANCE.contextualize(xcode);
+                }
+                
+                return xcode;
             }
-            
-            return xcode;
         };
     }
     
@@ -114,6 +162,34 @@ class AsyncAwaitContextualizer implements Function<Runnable, Runnable> {
         }
     }
     
+    private static <T, R> Function<T, R> propagate(Function<T, R> code, ContextVar<?> ctxVarA, ContextVar<?> ctxVarB) {
+        if (null == ctxVarA) {
+            return propagate(code, ctxVarB);
+        } else if (null == ctxVarB) {
+            return propagate(code, ctxVarA);
+        }
+        ContextVar<?>.Snapshot snapshotA = ctxVarA.snapshot();
+        if (snapshotA.empty()) {
+            return propagate(code, ctxVarB);
+        } else {
+            ContextVar<?>.Snapshot snapshotB = ctxVarB.snapshot();
+            if (snapshotB.empty()) {
+                return param -> {
+                    try (ContextVar<?>.Modification modification = snapshotA.apply()) {
+                        return code.apply(param);
+                    }
+                };
+            } else {
+                return param -> {
+                    try (ContextVar<?>.Modification modificationA = snapshotA.apply();
+                         ContextVar<?>.Modification modificationB = snapshotB.apply()) {
+                        return code.apply(param);
+                    }                
+                };
+            }
+        }
+    }
+    
     private static Runnable propagate(Runnable code, ContextVar<?> ctxVar) {
         ContextVar<?>.Snapshot snapshot = ctxVar == null ? ContextVar.EMPTY_SNAPSHOT : ctxVar.snapshot();
         if (snapshot.empty()) {
@@ -122,6 +198,19 @@ class AsyncAwaitContextualizer implements Function<Runnable, Runnable> {
             return () -> {
                 try (ContextVar<?>.Modification modification = snapshot.apply()) {
                     code.run();
+                }
+            };
+        }
+    }
+    
+    private static <T, R> Function<T, R> propagate(Function<T, R> code, ContextVar<?> ctxVar) {
+        ContextVar<?>.Snapshot snapshot = ctxVar == null ? ContextVar.EMPTY_SNAPSHOT : ctxVar.snapshot();
+        if (snapshot.empty()) {
+            return code;
+        } else {
+            return param -> {
+                try (ContextVar<?>.Modification modification = snapshot.apply()) {
+                    return code.apply(param);
                 }
             };
         }

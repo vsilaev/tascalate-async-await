@@ -26,11 +26,17 @@ package net.tascalate.async;
 
 import java.util.concurrent.CompletionStage;
 
+import net.tascalate.async.core.AbstractAsyncMethod;
+
 public class AsyncLambda {
     protected AsyncLambda() {}
 
     public static final class Call {
-        private Call() {}
+        final AbstractAsyncMethod owner;
+        
+        Call(AbstractAsyncMethod owner) {
+            this.owner = owner;
+        }
     }
 
     @FunctionalInterface
@@ -64,61 +70,61 @@ public class AsyncLambda {
     }
 
     public final <T, F extends CompletionStage<T>> F task(F1<Call, ? extends F> call) {
-        return call.apply(null);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL);
     }
 
     public final <P1, T, F extends CompletionStage<T>> F task(F2<Call, ? super P1, ? extends F> call,
                                                               P1 p1) {
-        return call.apply(null, p1);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1);
     }
 
     public final <P1, P2, T, F extends CompletionStage<T>> F task(F3<Call, ? super P1, ? super P2, ? extends F> call,
                                                                   P1 p1, P2 p2) {
-        return call.apply(null, p1, p2);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2);
     }
 
     public final <P1, P2, P3, T, F extends CompletionStage<T>> F task(F4<Call, ? super P1, ? super P2, ? super P3, ? extends F> call,
                                                                       P1 p1, P2 p2, P3 p3) {
-        return call.apply(null, p1, p2, p3);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2, p3);
     }
 
     public final <P1, P2, P3, P4, T, F extends CompletionStage<T>> F task(F5<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? extends F> call,
                                                                           P1 p1, P2 p2, P3 p3, P4 p4) {
-        return call.apply(null, p1, p2, p3, p4);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2, p3, p4);
     }
 
     public final <P1, P2, P3, P4, P5, T, F extends CompletionStage<T>> F task(F6<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? super P5, ? extends F> call,
                                                                               P1 p1, P2 p2, P3 p3, P4 p4, P5 p5) {
-        return call.apply(null, p1, p2, p3, p4, p5);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2, p3, p4, p5);
     }
 
     public final <T, F extends AsyncGenerator<T>> F generator(F1<Call, ? extends F> call) {
-        return call.apply(null);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL);
     }
 
     public final <P1, T, F extends AsyncGenerator<T>> F generator(F2<Call, ? super P1, ? extends F> call,
                                                                   P1 p1) {
-        return call.apply(null, p1);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1);
     }
 
     public final <P1, P2, T, F extends AsyncGenerator<T>> F generator(F3<Call, ? super P1, ? super P2, ? extends F> call,
                                                                       P1 p1, P2 p2) {
-        return call.apply(null, p1, p2);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2);
     }
 
     public final <P1, P2, P3, T, F extends AsyncGenerator<T>> F generator(F4<Call, ? super P1, ? super P2, ? super P3, ? extends F> call,
                                                                           P1 p1, P2 p2, P3 p3) {
-        return call.apply(null, p1, p2, p3);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2, p3);
     }
 
     public final <P1, P2, P3, P4, T, F extends AsyncGenerator<T>> F generator(F5<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? extends F> call,
                                                                               P1 p1, P2 p2, P3 p3, P4 p4) {
-        return call.apply(null, p1, p2, p3, p4);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2, p3, p4);
     }
     
     public final <P1, P2, P3, P4, P5, T, F extends AsyncGenerator<T>> F generator(F6<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? super P5, ? extends F> call,
                                                                                   P1 p1, P2 p2, P3 p3, P4 p4, P5 p5) {
-        return call.apply(null, p1, p2, p3, p4, p5);
+        return call.apply(__AsyncLambda.UNRESOLVED_CALL, p1, p2, p3, p4, p5);
     }
 }
 

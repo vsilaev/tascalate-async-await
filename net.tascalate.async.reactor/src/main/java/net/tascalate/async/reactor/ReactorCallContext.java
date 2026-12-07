@@ -24,29 +24,22 @@
  */
 package net.tascalate.async.reactor;
 
-import java.util.concurrent.CompletionStage;
-
 import net.tascalate.async.AsyncGenerator;
-import net.tascalate.async.CallContext;
-import net.tascalate.async.Scheduler;
 import net.tascalate.async.suspendable;
-import net.tascalate.async.core.AsyncGeneratorMethod;
 import net.tascalate.async.core.AsyncMethodExecutor;
-import net.tascalate.async.core.AsyncTaskMethod;
 import net.tascalate.async.core.InternalCallContext;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.util.context.Context;
 import reactor.util.context.ContextView;
 
 public final class ReactorCallContext {
     
-    public static final ReactorLambda reactor = new ReactorLambda();
+    public static final ReactorMethods reactor = new ReactorMethods();
     
     private ReactorCallContext() {}
 
     public static @suspendable <T> T await(Mono<T> mono) {
-        return AsyncMethodExecutor.await(__convert(mono));
+        return AsyncMethodExecutor.await(__ReactorCallContext.__convert(mono));
     }
 
     // Synonym for async in "return async(value)" 
@@ -66,42 +59,16 @@ public final class ReactorCallContext {
     }
     
     public static <T> AsyncGenerator<T> generator(Flux<? extends T> flux) {
-        return __generator(flux, CallContext.scheduler());
+        return __ReactorCallContext.__generator(flux, InternalCallContext.scheduler(true));
     }
+    
+    public static <T> AsyncGenerator<T> generator(Flux<? extends T> flux, long batchSize) {
+        return __ReactorCallContext.__generator(flux, batchSize, InternalCallContext.scheduler(true));
+    }
+    
     
     public static ContextView reactorContext() {
-        return __reactorContext(InternalCallContext.context(true));
-    }
-    
-    public static <T> AsyncGenerator<T> __generator(Flux<? extends T> flux, Scheduler scheduler) {
-        return ReactorAsyncAwaitBridge.createGenerator(flux, scheduler);
-    }
-    
-    public static ContextView __reactorContext(Object context) {
-        return null == context ? Context.empty() : (ContextView)context;
-    }
-    
-    // For await
-    public static <T> CompletionStage<T> __convert(Mono<T> mono) {
-        return ReactorAsyncAwaitBridge.promise(mono);
-    }
-    
-    // For single result
-    public static <T> Mono<T> __convert(AsyncTaskMethod<T> proto, Mono<T> nil) {
-        return Mono.deferContextual(ctx -> {
-            AsyncTaskMethod<T> method = proto.clone();
-            method.startNow(ctx);
-            return ReactorAsyncAwaitBridge.mono(method.future()); 
-        });
-    }
-    
-    // For multiple results
-    public static <T> Flux<T> __convert(AsyncGeneratorMethod<T> proto, Flux<T> nil) {
-        return ReactorAsyncAwaitBridge.doCreateFlux((sink, ctx) -> {
-            AsyncGeneratorMethod<T> method = proto.clone();
-            method.startNow(ctx);
-            return method.generator().lazyFetch(sink::next);
-        }, false);
+        return __ReactorCallContext.__reactorContext(InternalCallContext.context(true));
     }
     
     static <R> R methodCallMustBeReplaced() {

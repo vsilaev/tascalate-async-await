@@ -52,7 +52,7 @@ abstract class AsyncGeneratorSourceBase<T> {
     }
     
     private AsyncResult<Long> doStart(Scheduler scheduler) {
-        Scheduler resolvedScheduler = AsyncMethodExecutor.currentScheduler(scheduler, this, MethodHandles.lookup(), MD_DO_START);
+        Scheduler resolvedScheduler = AsyncMethodExecutor.currentScheduler(scheduler, this, null, MethodHandles.lookup(), MD_DO_START);
         AsyncTaskMethod<Long> method = new AsyncTaskMethod<Long>(resolvedScheduler) {
             @Override
             protected @suspendable void doRun() {

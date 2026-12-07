@@ -26,10 +26,10 @@ package net.tascalate.async.spring.webflux;
 
 import java.util.EnumSet;
 import java.util.Set;
-import java.util.function.Function;
 
 import org.springframework.web.server.ServerWebExchange;
 
+import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.spring.AsyncAwaitContextItem;
 import reactor.util.context.ContextView;
 
@@ -38,11 +38,11 @@ public final class AsyncAwaitContext {
         
     }
     
-    public static Function<Runnable, Runnable> propagateAll() {
+    public static Contextualizer propagateAll() {
         return propagate(EnumSet.allOf(AsyncAwaitContextItem.class));
     }
     
-    public static Function<Runnable, Runnable> propagate(Set<AsyncAwaitContextItem> items) {
+    public static Contextualizer propagate(Set<AsyncAwaitContextItem> items) {
         return AsyncAwaitContextualizer.propagate(items);
     }
     

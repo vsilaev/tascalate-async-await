@@ -27,13 +27,13 @@ package net.tascalate.async.resolver.swing;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.function.Function;
 
 import javax.swing.SwingUtilities;
 
 import net.tascalate.async.core.CompletionStageHelper;
 import net.tascalate.async.core.RestrictedCompletableFuture;
 import net.tascalate.async.scheduler.AbstractScheduler;
+import net.tascalate.async.scheduler.Contextualizer;
 
 public class SwingDispatcherThreadScheduler extends AbstractScheduler {
 
@@ -45,11 +45,11 @@ public class SwingDispatcherThreadScheduler extends AbstractScheduler {
         this(characteristics, null);
     }
     
-    public SwingDispatcherThreadScheduler(Function<? super Runnable, ? extends Runnable> contextualizer) {
+    public SwingDispatcherThreadScheduler(Contextualizer contextualizer) {
         this(null, contextualizer);
     }
     
-    public SwingDispatcherThreadScheduler(Set<Characteristics> characteristics, Function<? super Runnable, ? extends Runnable> contextualizer) {
+    public SwingDispatcherThreadScheduler(Set<Characteristics> characteristics, Contextualizer contextualizer) {
         super(ensureNonInterruptibleCharacteristic(characteristics), contextualizer);
     }
 

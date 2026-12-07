@@ -37,15 +37,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.apache.commons.javaflow.spi.ResourceLoader;
 
 class AsmxResourceLoader implements net.tascalate.asmx.plus.ResourceLoader {
     private final ResourceLoader loader;
     private final ReentrantLock extensionsLock;
-    private Map<String, ReactiveExtension> extension2AsyncType1;
-    private Map<String, ReactiveExtension> extension2AsyncTypeN;
-    private Map<String, ReactiveExtension> extension2AsyncTypeC;
+    private Map<ReactiveMethodType, Map<String, ReactiveExtension>> extensionsByMethodType;
     private Map<String, ReactiveExtension> asyncType2Extension;
     
     public AsmxResourceLoader(ResourceLoader loader) {
@@ -68,14 +69,14 @@ class AsmxResourceLoader implements net.tascalate.asmx.plus.ResourceLoader {
         return loader.getResources(name);
     }
     
-    ReactiveExtension getExtension(String maybeExtensionClass, ReactiveMethodType cardinality) {
+    ReactiveExtension getExtension(String maybeExtensionClass, ReactiveMethodType methodType) {
         ensureExtensionsLoaded();
-        switch (cardinality) {
-            case SINGLE_ITEM: return extension2AsyncType1.get(maybeExtensionClass);
-            case MULTIPLE_ITEMS: return extension2AsyncTypeN.get(maybeExtensionClass);
-            case CONTEXT: return extension2AsyncTypeC.get(maybeExtensionClass);
+        Map<String, ReactiveExtension> extensionByName = extensionsByMethodType.get(methodType);
+        if (null == extensionByName) {
+            throw new IllegalArgumentException("Unknown reactive method type (on get extension): " + methodType);
+        } else {
+            return extensionByName.get(maybeExtensionClass);
         }
-        throw new IllegalArgumentException("Unknown cardinality of the reactive type: " + cardinality);
     }
     
     ReactiveExtension getExtensionByReactiveType(String asyncType) {
@@ -89,10 +90,12 @@ class AsmxResourceLoader implements net.tascalate.asmx.plus.ResourceLoader {
             if (null != asyncType2Extension) {
                 return;
             }
+            extensionsByMethodType = Stream.of(ReactiveMethodType.values())
+                                           .collect(Collectors.collectingAndThen(
+                                               Collectors.toMap(Function.identity(), k -> new HashMap<String, ReactiveExtension>()), 
+                                               Collections::unmodifiableMap
+                                           ));
             Map<String, ReactiveExtension> a2e = new HashMap<>();
-            Map<String, ReactiveExtension> e2a1 = new HashMap<>();
-            Map<String, ReactiveExtension> e2aN = new HashMap<>();
-            Map<String, ReactiveExtension> e2aC = new HashMap<>();
             Enumeration<URL> allResources = getResources("META-INF/async-await.def");
             while (allResources.hasMoreElements()) {
                 URL resource = allResources.nextElement();
@@ -106,20 +109,14 @@ class AsmxResourceLoader implements net.tascalate.asmx.plus.ResourceLoader {
                            reactiveType, existing.declaringResource, def.declaringResource));
                    }
                    a2e.put(reactiveType, def);
-                   Map<String, ReactiveExtension> target;
-                   switch (def.methodType) {
-                       case SINGLE_ITEM: target = e2a1; break;
-                       case MULTIPLE_ITEMS: target = e2aN; break;
-                       case CONTEXT: target = e2aC; break;
-                       default: throw new IllegalStateException("Unknown reactive type cardinality in definition: " + def.methodType);
+                   Map<String, ReactiveExtension> target = extensionsByMethodType.get(def.methodType);
+                   if (null == target) {
+                       throw new IllegalStateException("Unknown reactive method type (on register definition): " + def.methodType);
                    }
-                   target.put(def.implementationInternalName(), def);
+                   target.put(def.interfaceType.getInternalName(), def);
                 });
             }
             asyncType2Extension = Collections.unmodifiableMap(a2e);
-            extension2AsyncType1 = Collections.unmodifiableMap(e2a1);
-            extension2AsyncTypeN = Collections.unmodifiableMap(e2aN);
-            extension2AsyncTypeC = Collections.unmodifiableMap(e2aC);
         } catch (IOException ex) {
             throw new RuntimeException(ex);
         } finally {

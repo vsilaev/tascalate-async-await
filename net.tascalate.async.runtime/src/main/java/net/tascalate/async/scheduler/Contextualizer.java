@@ -1,5 +1,5 @@
 /**
- * Copyright 2015-2025 Valery Silaev (http://vsilaev.com)
+ * Copyright 2015-2026 Valery Silaev (http://vsilaev.com)
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -26,6 +26,28 @@ package net.tascalate.async.scheduler;
 
 import java.util.function.Function;
 
-public interface ContextualizerOwner {
-    Function<? super Runnable, ? extends Runnable> contextualizer();
+public interface Contextualizer {
+    
+    default public Runnable contextualize(Runnable code) {
+        Function<Void, Void> delegate = contextualize(ignore -> {
+            code.run();
+            return null;
+        });
+        return () -> delegate.apply(null);
+    }
+    
+    public <T, R> Function<T, R> contextualize(Function<T, R> code);
+    
+    public static final Contextualizer NOP = new Contextualizer() {
+        
+        @Override
+        public Runnable contextualize(Runnable code) {
+            return code;
+        }
+        
+        @Override
+        public <T, R> Function<T, R> contextualize(Function<T, R> code) {
+            return code;
+        }
+    };
 }

@@ -89,6 +89,14 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
         result.context = null;
         return result;
     }
+    
+    public Function<Object, AbstractAsyncMethod> deferred() {
+        return scheduler().contextualize(ctx -> {
+            AbstractAsyncMethod actual = this.clone();
+            actual.startNow(ctx);    
+            return actual;
+        });
+    }
 
     public final @suspendable void run() {
         if (!STATE_UPDATER.compareAndSet(this, State.INITIAL, State.RUNNING)) {
@@ -130,7 +138,7 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
         return context;
     }
     
-    public final void startNow(Object context) {
+    final void startNow(Object context) {
         if (!CONTEXT_UPDATER.compareAndSet(this, null, context)) {
             throw new IllegalStateException("Method was already started with reactive context");
         }
@@ -149,9 +157,9 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
         );
     }
 
-    final Runnable createResumeHandler(Runnable originalResumer) {
+    final Runnable createResumeHandler(Runnable originalResumer, boolean alreadyContextual) {
         long currentBlockerVersion = blockerVersion;
-        Runnable contextualResumer = scheduler.contextualize(originalResumer);
+        Runnable contextualResumer = alreadyContextual ? originalResumer : scheduler.contextualize(originalResumer);
         if (scheduler.characteristics().contains(Scheduler.Characteristics.INTERRUPTIBLE)) {
             return createInterruptibleResumeHandler(contextualResumer, currentBlockerVersion);
         } else {

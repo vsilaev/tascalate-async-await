@@ -78,6 +78,9 @@ class MultiSource<T> {
             processPending(source);
             
             source.completion().whenComplete((r, e) -> {
+                if (sink.isCancelled()) {
+                    return;
+                }
                 if (null == e) {
                     sink.complete();
                 } else {

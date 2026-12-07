@@ -31,19 +31,20 @@ import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 
 import net.tascalate.async.Scheduler;
+import net.tascalate.async.scheduler.Contextualizer;
 import reactor.core.publisher.Mono;
 
 public class ReactorSchedulerAdapter implements Scheduler {
     private final reactor.core.scheduler.Scheduler delegate;
-    private final Function<? super Runnable, ? extends Runnable> contextualizer;
+    private final Contextualizer contextualizer;
     
     public ReactorSchedulerAdapter(reactor.core.scheduler.Scheduler delegate) {
-        this(delegate, Function.identity());
+        this(delegate, Contextualizer.NOP);
     }
     
-    public ReactorSchedulerAdapter(reactor.core.scheduler.Scheduler delegate, Function<? super Runnable, ? extends Runnable> contextualizer) {
+    public ReactorSchedulerAdapter(reactor.core.scheduler.Scheduler delegate, Contextualizer contextualizer) {
         this.delegate = delegate;
-        this.contextualizer = contextualizer != null ? contextualizer : Function.identity();
+        this.contextualizer = contextualizer != null ? contextualizer : Contextualizer.NOP;
     }
     
     @Override
@@ -53,7 +54,12 @@ public class ReactorSchedulerAdapter implements Scheduler {
     
     @Override
     public Runnable contextualize(Runnable resumeContinuation) {
-        return contextualizer.apply(resumeContinuation);
+        return contextualizer.contextualize(resumeContinuation);
+    }
+    
+    @Override
+    public <T, R> Function<T, R> contextualize(Function<T, R> deferredAction) {
+        return contextualizer.contextualize(deferredAction);
     }
     
     @Override

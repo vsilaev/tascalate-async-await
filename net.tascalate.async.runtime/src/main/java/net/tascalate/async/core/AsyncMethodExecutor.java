@@ -35,8 +35,10 @@ import org.apache.commons.javaflow.api.Continuation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import net.tascalate.async.AsyncLambda;
 import net.tascalate.async.InvalidCallContextException;
 import net.tascalate.async.Scheduler;
+import net.tascalate.async.__AsyncLambda;
 import net.tascalate.async.suspendable;
 import net.tascalate.async.spi.MethodDefinition;
 
@@ -54,19 +56,22 @@ public class AsyncMethodExecutor {
      * Execute the {@link AbstractAsyncMethod}.
      */
     public static void execute(AbstractAsyncMethod asyncMethod) {
-        INSTANCE.executeTask(asyncMethod);
+        INSTANCE.executeTask(asyncMethod, false);
     }
-
+    
+    static void executeDelayed(AbstractAsyncMethod asyncMethod) {
+        INSTANCE.executeTask(asyncMethod, true);
+    }
     /**
      */
-    protected void executeTask(AbstractAsyncMethod asyncMethod) {
+    protected void executeTask(AbstractAsyncMethod asyncMethod, boolean alreadyContextual) {
         // Create the initial Continuation
         log.debug("Starting suspended Continuation");
         Continuation continuation = Continuation.startSuspendedWith(asyncMethod, true);
         // Start it
         ContinuationResumer<?, Throwable> originalInvoker = new ContinuationResumer<>(continuation, asyncMethod);
         originalInvoker.setup(null, null);
-        asyncMethod.createResumeHandler(originalInvoker).run();
+        asyncMethod.createResumeHandler(originalInvoker, alreadyContextual).run();
     }
 
     /**
@@ -102,7 +107,7 @@ public class AsyncMethodExecutor {
         AbstractAsyncMethod suspendedMethod = suspendParams.suspendedMethod;
         
         ContinuationResumer<? super R, Throwable> originalResumer = new ContinuationResumer<>(continuation, suspendedMethod);
-        Runnable wrappedResumer = suspendedMethod.createResumeHandler(originalResumer);
+        Runnable wrappedResumer = suspendedMethod.createResumeHandler(originalResumer, false);
         // Setup future and give it a chance to continue the Continuation
         try {
             future.whenComplete((r, e) -> {
@@ -166,11 +171,23 @@ public class AsyncMethodExecutor {
         }
     }
     
-    public static Scheduler currentScheduler(Scheduler explicitScheduler, Object owner, MethodHandles.Lookup ownerClassLookup, MethodDefinition methodDef) {
-        return null != explicitScheduler ? 
-            explicitScheduler 
-            : 
-            SchedulerResolvers.currentScheduler(owner, ownerClassLookup, methodDef);
+    public static Scheduler currentScheduler(Scheduler explicitScheduler, 
+                                             Object owner, 
+                                             AsyncLambda.Call asyncLambdaCall,
+                                             MethodHandles.Lookup ownerClassLookup, 
+                                             MethodDefinition methodDef) {
+        if (null != explicitScheduler) {
+            return explicitScheduler;
+        }
+        if (null != asyncLambdaCall) {
+            AbstractAsyncMethod outerMethod =__AsyncLambda.ownerOf(asyncLambdaCall);
+            if (null != outerMethod) {
+                return outerMethod.scheduler();
+            } else {
+                return InternalCallContext.scheduler(true);
+            }
+        }
+        return SchedulerResolvers.currentScheduler(owner, ownerClassLookup, methodDef);
     }
     
     private static <R, E extends Throwable> FutureResult<R, E> getResolvedOutcome(CompletionStage<R> stage) {

@@ -24,6 +24,33 @@
  */
 package net.tascalate.async.tools.core;
 
+import java.util.Collections;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 enum ReactiveMethodType {
-    SINGLE_ITEM, MULTIPLE_ITEMS, CONTEXT;
+    SINGLE_ITEM("1"), MULTIPLE_ITEMS("M"), CONTEXT("C"), LAMBDA("L");
+    
+    private final static Map<String, ReactiveMethodType> ENTRY_BY_KEY = 
+        Stream.of(ReactiveMethodType.values())
+              .collect(Collectors.collectingAndThen(
+                  Collectors.toMap(e -> e.key, Function.identity()),
+                  Collections::unmodifiableMap
+              ));
+    
+    private final String key;
+    private ReactiveMethodType(String key) {
+        this.key = key;
+    }
+    
+    static ReactiveMethodType findBySettingsKey(String key) {
+        ReactiveMethodType result = ENTRY_BY_KEY.get(key);
+        if (null == result) {
+            throw new IllegalArgumentException("Unknow reactive method type key (on parsing settings): " + key);
+        } else {
+            return result;
+        }
+    }
 }

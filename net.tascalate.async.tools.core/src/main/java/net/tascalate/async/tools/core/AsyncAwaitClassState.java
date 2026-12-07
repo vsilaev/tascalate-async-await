@@ -51,7 +51,7 @@ import net.tascalate.asmx.tree.MethodNode;
 final class AsyncAwaitClassState {
     private static final Logger log = LoggerFactory.getLogger(AsyncAwaitClassState.class);
     
-    static final String ASYNC_LAMBDA_CALL_DESCRIPTOR = "Lnet/tascalate/async/AsyncLambda$Call;";
+    static final Type ASYNC_LAMBDA_CALL_TYPE = Type.getObjectType("net/tascalate/async/AsyncLambda$Call");
     
     final ClassNode classNode;
     
@@ -229,7 +229,7 @@ final class AsyncAwaitClassState {
         return found;
     }
     
-    private static boolean isAsyncLambda(MethodNode methodNode) {
+    public static boolean isAsyncLambda(MethodNode methodNode) {
         boolean isLambda = 
                 (methodNode.access & Opcodes.ACC_SYNTHETIC) == Opcodes.ACC_SYNTHETIC &&
                 methodNode.name.startsWith("lambda$");
@@ -244,7 +244,7 @@ final class AsyncAwaitClassState {
         
         Type[] args = Type.getMethodType(methodNode.desc).getArgumentTypes();
         for (Type arg : args) {
-            if (ASYNC_LAMBDA_CALL_DESCRIPTOR.equals(arg.getDescriptor())) {
+            if (ASYNC_LAMBDA_CALL_TYPE.getDescriptor().equals(arg.getDescriptor())) {
                 boolean isSkipped =
                     annotationPresent(invisibleAnnotationsOf(methodNode), AbstractAsyncMethodTransformer.SKIP_ANNOTATION_DESCRIPTOR) || 
                     annotationPresent(visibleAnnotationsOf(methodNode), AbstractAsyncMethodTransformer.SKIP_ANNOTATION_DESCRIPTOR);

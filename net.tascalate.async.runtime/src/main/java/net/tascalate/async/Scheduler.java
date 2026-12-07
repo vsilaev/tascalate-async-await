@@ -31,6 +31,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Function;
 
+import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.scheduler.InterruptibleScheduler;
 import net.tascalate.async.scheduler.SimpleScheduler;
 
@@ -47,6 +48,8 @@ public interface Scheduler {
     default Runnable contextualize(Runnable resumeContinuation) {
         return resumeContinuation;
     }
+    
+    public <T, R> Function<T, R> contextualize(Function<T, R> deferredAction);
     
     abstract public CompletionStage<?> schedule(Runnable runnable);
 
@@ -66,7 +69,7 @@ public interface Scheduler {
         return new SimpleScheduler(executor);
     }
     
-    public static Scheduler nonInterruptible(Executor executor, Function<? super Runnable, ? extends Runnable> contextualizer) {
+    public static Scheduler nonInterruptible(Executor executor, Contextualizer contextualizer) {
         return new SimpleScheduler(executor, contextualizer);
     }
     
@@ -74,7 +77,7 @@ public interface Scheduler {
         return new InterruptibleScheduler(executor);
     }
     
-    public static Scheduler interruptible(ExecutorService executor, Function<? super Runnable, ? extends Runnable> contextualizer) {
+    public static Scheduler interruptible(ExecutorService executor, Contextualizer contextualizer) {
         return new InterruptibleScheduler(executor, contextualizer);
     }
 }

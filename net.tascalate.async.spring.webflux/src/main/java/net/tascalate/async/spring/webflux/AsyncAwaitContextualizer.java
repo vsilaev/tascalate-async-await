@@ -27,39 +27,60 @@ package net.tascalate.async.spring.webflux;
 import java.util.Set;
 import java.util.function.Function;
 
+import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.spring.AsyncAwaitContextItem;
 import net.tascalate.async.spring.scope.AsyncExecutionScope;
 
-class AsyncAwaitContextualizer implements Function<Runnable, Runnable> {
+class AsyncAwaitContextualizer implements Contextualizer {
+    
+    @Override
+    public Runnable contextualize(Runnable code) {
+        return WebFluxData.contextualize(
+            AsyncExecutionScope.instance().contextualize(code)
+        );
+    }
 
     @Override
-    public Runnable apply(Runnable code) {
-        return contextualize(code);
-    }
-    
-    static Runnable contextualize(Runnable rawCode) {
+    public <T, R> Function<T, R> contextualize(Function<T, R> code) {
         return WebFluxData.contextualize(
-            AsyncExecutionScope.instance().contextualize(rawCode)
+            AsyncExecutionScope.instance().contextualize(code)
         );
     }
     
-    static Function<Runnable, Runnable> propagate(Set<AsyncAwaitContextItem> items) {
+    static Contextualizer propagate(Set<AsyncAwaitContextItem> items) {
         if (null == items || items.isEmpty()) {
-            return Function.identity();
+            return Contextualizer.NOP;
         }
-        return rawCode -> {
-            Runnable code;
-            if (items.contains(AsyncAwaitContextItem.ASYNC_SCOPE)) {
-                code = AsyncExecutionScope.instance().contextualize(rawCode);
-            } else {
-                code = rawCode;
+        return new Contextualizer() {
+            @Override
+            public Runnable contextualize(Runnable rawCode) {
+                Runnable code;
+                if (items.contains(AsyncAwaitContextItem.ASYNC_SCOPE)) {
+                    code = AsyncExecutionScope.instance().contextualize(rawCode);
+                } else {
+                    code = rawCode;
+                }
+    
+                boolean needScheduler = items.contains(AsyncAwaitContextItem.SCHEDULER);
+                boolean needExchange  = items.contains(AsyncAwaitContextItem.REQUEST);
+                boolean needContext   = items.contains(AsyncAwaitContextItem.SECURITY_CONTEXT) || items.contains(AsyncAwaitContextItem.MISC_CONTEXT);
+                return WebFluxData.contextualize(code, needScheduler, needExchange, needContext);
             }
-
-            boolean needScheduler = items.contains(AsyncAwaitContextItem.SCHEDULER);
-            boolean needExchange  = items.contains(AsyncAwaitContextItem.REQUEST);
-            boolean needContext   = items.contains(AsyncAwaitContextItem.SECURITY_CONTEXT) || items.contains(AsyncAwaitContextItem.MISC_CONTEXT);
-            return WebFluxData.contextualize(code, needScheduler, needExchange, needContext);
+            
+            @Override
+            public <T, R> Function<T, R> contextualize(Function<T, R> rawCode) {
+                Function<T, R> code;
+                if (items.contains(AsyncAwaitContextItem.ASYNC_SCOPE)) {
+                    code = AsyncExecutionScope.instance().contextualize(rawCode);
+                } else {
+                    code = rawCode;
+                }
+    
+                boolean needScheduler = items.contains(AsyncAwaitContextItem.SCHEDULER);
+                boolean needExchange  = items.contains(AsyncAwaitContextItem.REQUEST);
+                boolean needContext   = items.contains(AsyncAwaitContextItem.SECURITY_CONTEXT) || items.contains(AsyncAwaitContextItem.MISC_CONTEXT);
+                return WebFluxData.contextualize(code, needScheduler, needExchange, needContext);
+            }
         };
     }
-
 }

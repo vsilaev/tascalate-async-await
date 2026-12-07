@@ -34,39 +34,25 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.stereotype.Component;
 
 import net.tascalate.async.Scheduler;
-import net.tascalate.async.scheduler.ContextualizerOwner;
+import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.spring.util.AbstractSmartLifecycle;
 import reactor.core.scheduler.Schedulers;
 
 @Component
 @ConditionalOnWebApplication(type = Type.ANY)
 @ConditionalOnClass({Schedulers.class})
-@ConditionalOnProperty(name = "async-await.async-await-reactor-contextualizer.enable", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "async-await.reactor-contextualizer.enable", havingValue = "true", matchIfMissing = false)
 class AsyncAwaitReactorContextualizer extends AbstractSmartLifecycle {
     
     private final Scheduler scheduler;
-    private final Optional<Function<? super Runnable, ? extends Runnable>> contextualizer;
     
-    AsyncAwaitReactorContextualizer(@DefaultAsyncAwaitScheduler Scheduler scheduler,
-                                    @DefaultAsyncAwaitContextualizer Optional<Function<? super Runnable, ? extends Runnable>> contextualizer) {
+    AsyncAwaitReactorContextualizer(@DefaultAsyncAwaitScheduler Scheduler scheduler) {
         this.scheduler = scheduler;
-        this.contextualizer = contextualizer;
     }
     
     @Override
     public void start() {
-        Function<? super Runnable, ? extends Runnable> contextualizer = null;
-        if (scheduler instanceof ContextualizerOwner) {
-            contextualizer = ((ContextualizerOwner)scheduler).contextualizer();
-        }
-        if (null == contextualizer) {
-            contextualizer = this.contextualizer.orElse(null);
-        }
-        if (null != contextualizer) {
-            @SuppressWarnings("unchecked")
-            Function<Runnable, Runnable> elevated = (Function<Runnable, Runnable>) contextualizer;
-            Schedulers.onScheduleHook(SCHEDULE_HOOK_NAME, elevated);
-        }
+        Schedulers.onScheduleHook(SCHEDULE_HOOK_NAME, scheduler::contextualize);
         super.start();
     }
 
@@ -76,5 +62,5 @@ class AsyncAwaitReactorContextualizer extends AbstractSmartLifecycle {
         Schedulers.resetOnScheduleHook(SCHEDULE_HOOK_NAME);        
     }
     
-    private static final String SCHEDULE_HOOK_NAME = AsyncAwaitReactorContextualizer.class.getPackage().getName() + ".<<async-await-webflux-contextualizer>>";
+    private static final String SCHEDULE_HOOK_NAME = AsyncAwaitReactorContextualizer.class.getPackage().getName() + ".<<async-await-reactor-contextualizer>>";
 }

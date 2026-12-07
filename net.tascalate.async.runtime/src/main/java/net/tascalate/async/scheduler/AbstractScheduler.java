@@ -33,15 +33,11 @@ import net.tascalate.async.Scheduler;
 
 public abstract class AbstractScheduler implements Scheduler {
     private final Set<Characteristics> characteristics;
-    private final Function<? super Runnable, ? extends Runnable> contextualizer;
+    private final Contextualizer contextualizer;
     
-    protected AbstractScheduler(Set<Characteristics> characteristics, Function<? super Runnable, ? extends Runnable> contextualizer) {
+    protected AbstractScheduler(Set<Characteristics> characteristics, Contextualizer contextualizer) {
         this.characteristics = null != characteristics ? Collections.unmodifiableSet(characteristics) : EnumSet.noneOf(Scheduler.Characteristics.class);
         this.contextualizer  = contextualizer;
-    }
-    
-    public Function<? super Runnable, ? extends Runnable> contextualizer() {
-        return contextualizer;
     }
     
     @Override
@@ -52,8 +48,13 @@ public abstract class AbstractScheduler implements Scheduler {
     
     @Override
     public Runnable contextualize(Runnable resumeContinuation) {
-        return contextualizer == null ? resumeContinuation : contextualizer.apply(resumeContinuation);
+        return contextualizer == null ? resumeContinuation : contextualizer.contextualize(resumeContinuation);
     } 
+    
+    @Override
+    public <T, R> Function<T, R> contextualize(Function<T, R> deferredAction) {
+        return contextualizer == null ? deferredAction : contextualizer.contextualize(deferredAction);
+    }
     
     @Override
     public String toString() {

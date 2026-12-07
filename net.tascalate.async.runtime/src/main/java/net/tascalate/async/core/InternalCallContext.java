@@ -24,6 +24,8 @@
  */
 package net.tascalate.async.core;
 
+import java.util.Objects;
+
 import org.apache.commons.javaflow.core.StackRecorder;
 
 import net.tascalate.async.InvalidCallContextException;
@@ -38,17 +40,32 @@ public class InternalCallContext {
     
     public static Scheduler scheduler(boolean asyncCallMustBeAvailable) {
         AbstractAsyncMethod asyncMethod = asyncMethod(asyncCallMustBeAvailable);
-        return asyncMethod != null ? asyncMethod.scheduler() : null;
+        return asyncMethod != null ? scheduler(asyncMethod) : null;
+    }
+    
+    public static Scheduler scheduler(AbstractAsyncMethod asyncMethod) {
+        Objects.requireNonNull(asyncMethod, "asyncMehtod must not be null");
+        return asyncMethod.scheduler();
     }
     
     public static boolean interrupted(boolean asyncCallMustBeAvailable) {
         AbstractAsyncMethod asyncMethod = asyncMethod(asyncCallMustBeAvailable);
-        return asyncMethod != null && asyncMethod.interrupted();
+        return asyncMethod != null && interrupted(asyncMethod);
+    }
+    
+    public static boolean interrupted(AbstractAsyncMethod asyncMethod) {
+        Objects.requireNonNull(asyncMethod, "asyncMehtod must not be null");
+        return asyncMethod.interrupted();
     }
     
     public static Object context(boolean asyncCallMustBeAvailable) {
         AbstractAsyncMethod asyncMethod = asyncMethod(asyncCallMustBeAvailable);
-        return asyncMethod != null ? asyncMethod.context() : null;
+        return asyncMethod != null ? context(asyncMethod) : null;
+    }
+    
+    public static Object context(AbstractAsyncMethod asyncMethod) {
+        Objects.requireNonNull(asyncMethod, "asyncMehtod must not be null");
+        return asyncMethod.context();
     }
     
     public static boolean isExitSignal(Throwable ex) {

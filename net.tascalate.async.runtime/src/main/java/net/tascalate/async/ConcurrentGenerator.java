@@ -138,7 +138,7 @@ public final class ConcurrentGenerator<T> implements AutoCloseable {
    }
    
    ConcurrentGenerator<T> start() {
-       Scheduler resolvedScheduler = AsyncMethodExecutor.currentScheduler(scheduler, this, MethodHandles.lookup(), MD_START);
+       Scheduler resolvedScheduler = AsyncMethodExecutor.currentScheduler(scheduler, this, null, MethodHandles.lookup(), MD_START);
        AsyncTaskMethod<Result<T>> method = new AsyncTaskMethod<Result<T>>(resolvedScheduler) {
            @Override
            protected @suspendable void doRun() {

@@ -26,7 +26,6 @@ package net.tascalate.async.spring;
 
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
-import java.util.function.Function;
 
 import org.aspectj.lang.annotation.Aspect;
 import org.springframework.aop.support.AopUtils;
@@ -40,6 +39,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 
 import net.tascalate.async.Scheduler;
+import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.spring.concurrent.AsyncAwaitExecutorProperties;
 import net.tascalate.async.spring.concurrent.TaskSchedulerFactory;
 
@@ -65,7 +65,7 @@ class AsyncAwaitConfiguration {
     @Bean(name="<<default-async-await-scheduler>>")
     @ConditionalOnMissingBean(annotation = DefaultAsyncAwaitScheduler.class)
     Scheduler defaultAsyncAwaitScheduler(@DefaultAsyncAwaitExecutor ExecutorService executor, 
-                                         @DefaultAsyncAwaitContextualizer Optional<Function<? super Runnable, ? extends Runnable>> contextualizer,
+                                         @DefaultAsyncAwaitContextualizer Optional<Contextualizer> contextualizer,
                                          
                                          Optional<TaskSchedulerFactory> taskSchedulerFactory) {
         

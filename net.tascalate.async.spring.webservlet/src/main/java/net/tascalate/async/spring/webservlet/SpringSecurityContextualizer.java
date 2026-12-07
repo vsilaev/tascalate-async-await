@@ -24,27 +24,19 @@
  */
 package net.tascalate.async.spring.webservlet;
 
-abstract class SpringSecurityContextualizer {
+import net.tascalate.async.scheduler.Contextualizer;
 
-    abstract Runnable contextualize(Runnable code);
-    
-    static final SpringSecurityContextualizer NO_CONTEXT = new SpringSecurityContextualizer() {
-        
-        @Override
-        Runnable contextualize(Runnable code) {
-            return code;
-        }
-    };
-    
-    static final SpringSecurityContextualizer INSTANCE;
+abstract class SpringSecurityContextualizer implements Contextualizer {
+
+    static final Contextualizer INSTANCE;
     
     static {
-        SpringSecurityContextualizer instance;
+        Contextualizer instance;
         try {
             Class.forName("org.springframework.security.core.context.SecurityContextHolder", false, SpringSecurityContextualizer.class.getClassLoader());
             instance = RealSpringSecurityContextualizer.INSTANCE;
         } catch (ClassNotFoundException ex) {
-            instance = NO_CONTEXT;
+            instance = Contextualizer.NOP;
         }
         INSTANCE = instance;
     }

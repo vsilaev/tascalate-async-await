@@ -35,6 +35,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.ObjectFactory;
@@ -301,6 +302,15 @@ public class AsyncExecutionScope implements Scope {
             return code;
         } else {
             return () -> threadVar.runWith(frame, code);
+        }
+    }
+    
+    public <T, R> Function<T, R> contextualize(Function<T, R> code) {
+        Frame frame = threadVar.value();
+        if (null == frame) {
+            return code;
+        } else {
+            return param -> threadVar.supplyWith(frame, () -> code.apply(param));
         }
     }
     

@@ -33,13 +33,14 @@ import org.springframework.stereotype.Component;
 
 import net.tascalate.async.Scheduler;
 import net.tascalate.async.extras.TaskScheduler;
+import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.concurrent.CompletableTask;
 
 @Component
 @ConditionalOnProperty(name = "async-await.scheduler.use-tascalate-concurrent", havingValue = "true", matchIfMissing = true)
 @ConditionalOnClass({TaskScheduler.class, CompletableTask.class})
 public class TaskSchedulerFactory {
-    public Scheduler create(ExecutorService executorService, Function<? super Runnable, ? extends Runnable> contextualizer) {
+    public Scheduler create(ExecutorService executorService, Contextualizer contextualizer) {
         return new TaskScheduler(executorService, contextualizer);
     }
 }

@@ -27,7 +27,6 @@ package net.tascalate.async.scheduler;
 import java.util.Set;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
-import java.util.function.Function;
 
 import net.tascalate.async.Scheduler;
 import net.tascalate.async.core.CompletionStageHelper;
@@ -49,11 +48,11 @@ public class SimpleScheduler extends AbstractExecutorScheduler<Executor> {
         this(executor, characteristics, null);
     }
 
-    public SimpleScheduler(Executor executor, Function<? super Runnable, ? extends Runnable> contextualizer) {
+    public SimpleScheduler(Executor executor, Contextualizer contextualizer) {
         this(executor, null, contextualizer);
     }        
     
-    public SimpleScheduler(Executor executor, Set<Characteristics> characteristics, Function<? super Runnable, ? extends Runnable> contextualizer) {
+    public SimpleScheduler(Executor executor, Set<Characteristics> characteristics, Contextualizer contextualizer) {
         super(executor, ensureNonInterruptibleCharacteristic(characteristics), contextualizer);
     }
     

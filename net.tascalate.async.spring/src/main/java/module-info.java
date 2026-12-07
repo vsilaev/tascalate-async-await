@@ -33,7 +33,8 @@ module net.tascalate.async.spring {
     
     requires static reactor.core;
     requires static org.reactivestreams;
-    
+
+    requires spring.core;
     requires spring.beans;
     requires spring.context;
     

@@ -58,14 +58,14 @@ public class InternalCallContext {
         return asyncMethod.interrupted();
     }
     
-    public static Object context(boolean asyncCallMustBeAvailable) {
+    public static Object extensionContext(boolean asyncCallMustBeAvailable) {
         AbstractAsyncMethod asyncMethod = asyncMethod(asyncCallMustBeAvailable);
-        return asyncMethod != null ? context(asyncMethod) : null;
+        return asyncMethod != null ? extensionContext(asyncMethod) : null;
     }
     
-    public static Object context(AbstractAsyncMethod asyncMethod) {
+    public static Object extensionContext(AbstractAsyncMethod asyncMethod) {
         Objects.requireNonNull(asyncMethod, "asyncMehtod must not be null");
-        return asyncMethod.context();
+        return asyncMethod.extensionContext();
     }
     
     public static boolean isExitSignal(Throwable ex) {

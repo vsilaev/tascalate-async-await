@@ -25,8 +25,8 @@
 package net.tascalate.async.spring.concurrent;
 
 import java.util.concurrent.ExecutorService;
-import java.util.function.Function;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -40,7 +40,14 @@ import net.tascalate.concurrent.CompletableTask;
 @ConditionalOnProperty(name = "async-await.scheduler.use-tascalate-concurrent", havingValue = "true", matchIfMissing = true)
 @ConditionalOnClass({TaskScheduler.class, CompletableTask.class})
 public class TaskSchedulerFactory {
+    
+    private final SchedulingOptimizationPolicy schedulingOptimizationPolicy;
+    
+    public TaskSchedulerFactory(@Value("${async-await.executor.scheduling-optimization-policy:PESSIMISTIC}") SchedulingOptimizationPolicy schedulingOptimizationPolicy) {
+        this.schedulingOptimizationPolicy = schedulingOptimizationPolicy;
+    }
+    
     public Scheduler create(ExecutorService executorService, Contextualizer contextualizer) {
-        return new TaskScheduler(executorService, contextualizer);
+        return new TaskScheduler(executorService, contextualizer, schedulingOptimizationPolicy.asPredicate());
     }
 }

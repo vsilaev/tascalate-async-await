@@ -68,7 +68,7 @@ public final class ReactorCallContext {
     
     
     public static ContextView reactorContext() {
-        return __ReactorCallContext.__reactorContext(InternalCallContext.context(true));
+        return __ReactorCallContext.__reactorContext(InternalCallContext.extensionContext(true));
     }
     
     static <R> R methodCallMustBeReplaced() {

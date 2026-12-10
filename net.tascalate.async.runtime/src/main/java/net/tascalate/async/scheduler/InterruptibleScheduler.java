@@ -29,30 +29,62 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.function.Predicate;
 
+import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.core.CompletionStageHelper;
 import net.tascalate.async.core.RestrictedCompletableFuture;
 
 public class InterruptibleScheduler extends AbstractExecutorScheduler<ExecutorService> {
     
+    private final Predicate<Set<SchedulingHint>> optimizeScheduling;
+    
     public InterruptibleScheduler(ExecutorService executor) {
-        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), null);
+        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), (Contextualizer)null);
+    }
+    
+    public InterruptibleScheduler(ExecutorService executor, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), null, optimizeScheduling);
     }
     
     public InterruptibleScheduler(ExecutorService executor, Set<Characteristics> characteristics) {
-        this(executor, characteristics, null);
+        this(executor, characteristics, (Contextualizer)null);
+    }
+    
+    public InterruptibleScheduler(ExecutorService executor, Set<Characteristics> characteristics, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+        this(executor, characteristics, null, optimizeScheduling);
     }
 
     public InterruptibleScheduler(ExecutorService executor, Contextualizer contextualizer) {
         this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), contextualizer);
+    }
+    
+    public InterruptibleScheduler(ExecutorService executor, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), contextualizer, optimizeScheduling);
     }   
     
     public InterruptibleScheduler(ExecutorService executor, Set<Characteristics> characteristics, Contextualizer contextualizer) {
+        this(executor, characteristics, contextualizer, SchedulingHint.OPTIMIZE_PESSIMISTIC);
+    }
+    
+    public InterruptibleScheduler(ExecutorService executor, Set<Characteristics> characteristics, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
         super(executor, ensureInterruptibleCharacteristic(characteristics), contextualizer);
+        this.optimizeScheduling = optimizeScheduling;
     }
     
     @Override
-    public CompletableFuture<?> schedule(Runnable command) {
+    public CompletableFuture<?> schedule(Runnable command, Set<SchedulingHint> hints) {
+        if (optimizeScheduling.test(hints) && canScheduleOnCurrentThread()) {
+            try {
+                command.run();
+                return RestrictedCompletableFuture.completedFuture(null);
+            } catch (Throwable ex) {
+                RestrictedCompletableFuture<?> failure = new RestrictedCompletableFuture<Void>();
+                CompletionStageHelper.completeFailure(failure, ex);
+                return failure;
+            }
+        }
+        
         Future<?>[] delegate = {null};
         RestrictedCompletableFuture<?> result = new RestrictedCompletableFuture<Void>() {
             @Override

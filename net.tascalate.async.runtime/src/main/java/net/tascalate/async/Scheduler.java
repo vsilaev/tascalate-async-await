@@ -51,7 +51,7 @@ public interface Scheduler {
     
     public <T, R> Function<T, R> contextualize(Function<T, R> deferredAction);
     
-    abstract public CompletionStage<?> schedule(Runnable runnable);
+    abstract public CompletionStage<?> schedule(Runnable runnable, Set<SchedulingHint> hints);
 
     public static void installDefaultScheduler(Scheduler scheduler) {
         DefaultSchedulerHolder.setOnce(scheduler);

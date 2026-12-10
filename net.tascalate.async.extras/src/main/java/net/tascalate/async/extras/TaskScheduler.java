@@ -28,32 +28,61 @@ import java.util.EnumSet;
 import java.util.Set;
 
 import java.util.concurrent.ExecutorService;
+import java.util.function.Predicate;
 
+import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.scheduler.AbstractExecutorScheduler;
 import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.concurrent.CompletableTask;
 import net.tascalate.concurrent.Promise;
+import net.tascalate.concurrent.Promises;
 
 public class TaskScheduler extends AbstractExecutorScheduler<ExecutorService> {
+    private final Predicate<Set<SchedulingHint>> optimizeScheduling;
 
     public TaskScheduler(ExecutorService executor) {
-        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE));
+        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), (Contextualizer)null);
+    }
+    
+    public TaskScheduler(ExecutorService executor, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), null, optimizeScheduling);
     }
     
     public TaskScheduler(ExecutorService executor, Set<Characteristics> characteristics) {
-        this(executor, characteristics, null);
+        this(executor, characteristics, (Contextualizer)null);
     }
     
+    public TaskScheduler(ExecutorService executor, Set<Characteristics> characteristics, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+        this(executor, characteristics, null, optimizeScheduling);
+    }
+
     public TaskScheduler(ExecutorService executor, Contextualizer contextualizer) {
         this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), contextualizer);
     }
     
+    public TaskScheduler(ExecutorService executor, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), contextualizer, optimizeScheduling);
+    }   
+    
     public TaskScheduler(ExecutorService executor, Set<Characteristics> characteristics, Contextualizer contextualizer) {
-        super(executor, ensureInterruptibleCharacteristic(characteristics), contextualizer); 
+        this(executor, characteristics, contextualizer, SchedulingHint.OPTIMIZE_PESSIMISTIC);
+    }
+    
+    public TaskScheduler(ExecutorService executor, Set<Characteristics> characteristics, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+        super(executor, ensureInterruptibleCharacteristic(characteristics), contextualizer);
+        this.optimizeScheduling = optimizeScheduling;
     }
     
     @Override
-    public Promise<?> schedule(Runnable command) {
+    public Promise<?> schedule(Runnable command, Set<SchedulingHint> hints) {
+        if (optimizeScheduling.test(hints) && canScheduleOnCurrentThread()) {
+            try {
+                command.run();
+                return Promises.success(null);
+            } catch (Throwable ex) {
+                return Promises.failure(ex);
+            }
+        }
         return CompletableTask.runAsync(command, executor);
     }
     

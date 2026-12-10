@@ -25,7 +25,7 @@
 package net.tascalate.async.apix;
 
 import java.time.Duration;
-
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
@@ -90,7 +90,7 @@ public class Generators {
        
        @Override
        public void execute(Runnable command) {
-           scheduler.schedule(command);
+           scheduler.schedule(command, Collections.emptySet());
        }
    }
 }

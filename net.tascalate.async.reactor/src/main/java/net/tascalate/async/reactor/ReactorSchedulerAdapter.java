@@ -31,6 +31,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 
 import net.tascalate.async.Scheduler;
+import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.scheduler.Contextualizer;
 import reactor.core.publisher.Mono;
 
@@ -63,7 +64,7 @@ public class ReactorSchedulerAdapter implements Scheduler {
     }
     
     @Override
-    public CompletionStage<?> schedule(Runnable runnable) {
+    public CompletionStage<?> schedule(Runnable runnable, Set<SchedulingHint> hints) {
         return Mono.just(runnable)
                    .subscribeOn(delegate)
                    .map(r -> {

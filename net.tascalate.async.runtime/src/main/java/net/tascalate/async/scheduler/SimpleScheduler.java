@@ -29,6 +29,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 
 import net.tascalate.async.Scheduler;
+import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.core.CompletionStageHelper;
 import net.tascalate.async.core.RestrictedCompletableFuture;
 
@@ -57,7 +58,7 @@ public class SimpleScheduler extends AbstractExecutorScheduler<Executor> {
     }
     
     @Override
-    public CompletionStage<?> schedule(Runnable command) {
+    public CompletionStage<?> schedule(Runnable command, Set<SchedulingHint> hints) {
         RestrictedCompletableFuture<?> result = new RestrictedCompletableFuture<>();
         Runnable wrapper = new Runnable() {
             @Override

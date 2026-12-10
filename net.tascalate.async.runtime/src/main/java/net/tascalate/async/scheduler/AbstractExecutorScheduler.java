@@ -36,6 +36,11 @@ abstract public class AbstractExecutorScheduler<T extends Executor> extends Abst
         this.executor = executor;
     }
     
+    protected boolean canScheduleOnCurrentThread() {
+        Thread currentThread = Thread.currentThread();
+        return !currentThread.isInterrupted() && ExecutorThreadOwnership.isOwnerOf(executor, currentThread);
+    }
+    
     @Override
     public String toString() {
         return super.toString() + String.format("[executor=%s]", executor);

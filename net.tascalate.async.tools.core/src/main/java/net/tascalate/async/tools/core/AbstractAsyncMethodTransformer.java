@@ -1360,7 +1360,7 @@ abstract public class AbstractAsyncMethodTransformer {
             newInstructions.add(new VarInsnNode(ALOAD, 0));
             newInstructions.add(new MethodInsnNode(INVOKEVIRTUAL, 
                                                    generatedRunnableType.getInternalName(),
-                                                   "context", 
+                                                   "extensionContext", 
                                                    Type.getMethodDescriptor(OBJECT_TYPE), 
                                                    false));    
             

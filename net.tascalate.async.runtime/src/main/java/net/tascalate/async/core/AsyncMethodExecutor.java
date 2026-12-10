@@ -25,6 +25,7 @@
 package net.tascalate.async.core;
 
 import java.lang.invoke.MethodHandles;
+import java.util.Collections;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
@@ -38,6 +39,7 @@ import org.slf4j.LoggerFactory;
 import net.tascalate.async.AsyncLambda;
 import net.tascalate.async.InvalidCallContextException;
 import net.tascalate.async.Scheduler;
+import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.__AsyncLambda;
 import net.tascalate.async.suspendable;
 import net.tascalate.async.spi.MethodDefinition;
@@ -56,22 +58,19 @@ public class AsyncMethodExecutor {
      * Execute the {@link AbstractAsyncMethod}.
      */
     public static void execute(AbstractAsyncMethod asyncMethod) {
-        INSTANCE.executeTask(asyncMethod, false);
+        INSTANCE.executeTask(asyncMethod);
     }
-    
-    static void executeDelayed(AbstractAsyncMethod asyncMethod) {
-        INSTANCE.executeTask(asyncMethod, true);
-    }
+
     /**
      */
-    protected void executeTask(AbstractAsyncMethod asyncMethod, boolean alreadyContextual) {
+    protected void executeTask(AbstractAsyncMethod asyncMethod) {
         // Create the initial Continuation
         log.debug("Starting suspended Continuation");
         Continuation continuation = Continuation.startSuspendedWith(asyncMethod, true);
         // Start it
         ContinuationResumer<?, Throwable> originalInvoker = new ContinuationResumer<>(continuation, asyncMethod);
         originalInvoker.setup(null, null);
-        asyncMethod.createResumeHandler(originalInvoker, alreadyContextual).run();
+        asyncMethod.createResumeHandler(originalInvoker, SchedulingHint.Standard.METHOD_START.self()).run();
     }
 
     /**
@@ -103,11 +102,11 @@ public class AsyncMethodExecutor {
         @SuppressWarnings("unchecked")
         SuspendParams<R> suspendParams = (SuspendParams<R>)continuation.value();
         
-        CompletionStage<R> future   = suspendParams.future;
+        CompletionStage<R> future = suspendParams.future;
         AbstractAsyncMethod suspendedMethod = suspendParams.suspendedMethod;
         
         ContinuationResumer<? super R, Throwable> originalResumer = new ContinuationResumer<>(continuation, suspendedMethod);
-        Runnable wrappedResumer = suspendedMethod.createResumeHandler(originalResumer, false);
+        Runnable wrappedResumer = suspendedMethod.createResumeHandler(originalResumer, Collections.emptySet());
         // Setup future and give it a chance to continue the Continuation
         try {
             future.whenComplete((r, e) -> {
@@ -291,10 +290,14 @@ public class AsyncMethodExecutor {
         
         void doRun() {
             if (error == null) {
-                resume(continuation, FutureResult.success(result));
+                if (call.interrupted()) {
+                    continuation.terminate();
+                } else {
+                    resume(continuation, FutureResult.success(result));
+                }
             } else {
                 Throwable ex = Exceptions.unrollCompletionException(error);
-                if (CloseSignal.INSTANCE == ex) {
+                if (CloseSignal.INSTANCE == ex || call.interrupted()) {
                     continuation.terminate();
                 } else {
                     resume(continuation, FutureResult.failure(ex));

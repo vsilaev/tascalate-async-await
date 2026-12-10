@@ -24,6 +24,7 @@
  */
 package net.tascalate.async.core;
 
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.RejectedExecutionException;
@@ -36,6 +37,7 @@ import org.apache.commons.javaflow.core.StackRecorder;
 
 import net.tascalate.async.AsyncResult;
 import net.tascalate.async.Scheduler;
+import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.suspendable;
 
 abstract public class AbstractAsyncMethod extends StackOwner implements Runnable, Cloneable {
@@ -45,9 +47,6 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
     
     private static final AtomicLongFieldUpdater<AbstractAsyncMethod> BLOCKER_VERSION_UPDATER = 
             AtomicLongFieldUpdater.newUpdater(AbstractAsyncMethod.class, "blockerVersion");
-    
-    private static final AtomicReferenceFieldUpdater<AbstractAsyncMethod, Object> CONTEXT_UPDATER = 
-            AtomicReferenceFieldUpdater.newUpdater(AbstractAsyncMethod.class, Object.class, "context");
     
     enum State {
         INITIAL, RUNNING, COMPLETED
@@ -66,7 +65,7 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
     
     private StackRecorder stackRecorder;
     
-    private volatile Object context;
+    private Object extensionContext;
     
     protected AbstractAsyncMethod(Scheduler scheduler) {
         this.future = new ResultPromise<>();
@@ -86,16 +85,22 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
         result.blockerVersion = 0;
         result.phaseCancellation = null;
         result.stackRecorder = null;
-        result.context = null;
+        result.extensionContext = null;
         return result;
     }
     
     public Function<Object, AbstractAsyncMethod> deferred() {
-        return scheduler().contextualize(ctx -> {
-            AbstractAsyncMethod actual = this.clone();
-            actual.startNow(ctx);    
-            return actual;
-        });
+        return scheduler().contextualize(this::startDeferredCopy);
+    }
+    
+    final AbstractAsyncMethod startDeferredCopy(Object reactiveContext) {
+        return clone().executeDeferred(reactiveContext);
+    }
+    
+    private AbstractAsyncMethod executeDeferred(Object reactiveContext) {
+        extensionContext = reactiveContext;
+        AsyncMethodExecutor.execute(this);
+        return this;
     }
 
     public final @suspendable void run() {
@@ -134,19 +139,8 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
         return scheduler;
     }
     
-    protected final Object context() {
-        return context;
-    }
-    
-    final void startNow(Object context) {
-        if (!CONTEXT_UPDATER.compareAndSet(this, null, context)) {
-            throw new IllegalStateException("Method was already started with reactive context");
-        }
-        if (state != State.INITIAL) {
-            throw new IllegalStateException("Method was already started from non-reactive context");
-        }
-        this.context = context;
-        AsyncMethodExecutor.execute(this);
+    protected final Object extensionContext() {
+        return extensionContext;
     }
     
     final protected String toString(String implementationName, String className, String methodSignature) {
@@ -157,23 +151,23 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
         );
     }
 
-    final Runnable createResumeHandler(Runnable originalResumer, boolean alreadyContextual) {
+    final Runnable createResumeHandler(Runnable originalResumer, Set<SchedulingHint> hints) {
         long currentBlockerVersion = blockerVersion;
-        Runnable contextualResumer = alreadyContextual ? originalResumer : scheduler.contextualize(originalResumer);
+        Runnable contextualResumer = scheduler.contextualize(originalResumer);
         if (scheduler.characteristics().contains(Scheduler.Characteristics.INTERRUPTIBLE)) {
-            return createInterruptibleResumeHandler(contextualResumer, currentBlockerVersion);
+            return createInterruptibleResumeHandler(contextualResumer, hints, currentBlockerVersion);
         } else {
-            return createSimplifiedResumeHandler(contextualResumer, currentBlockerVersion);
+            return createSimplifiedResumeHandler(contextualResumer, hints, currentBlockerVersion);
         }        
     }
     
-    private Runnable createInterruptibleResumeHandler(Runnable contextualResumer, long currentBlockerVersion) {
+    private Runnable createInterruptibleResumeHandler(Runnable contextualResumer, Set<SchedulingHint> hints, long currentBlockerVersion) {
         return new Runnable() {
             @Override
             public void run() {
                 CompletionStage<?> resumeFuture;
                 try {
-                    resumeFuture = scheduler.schedule(contextualResumer);
+                    resumeFuture = scheduler.schedule(contextualResumer, hints);
                 } catch (RejectedExecutionException ex) {
                     failure(ex);
                     return;
@@ -183,12 +177,12 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
         };        
     }
     
-    private Runnable createSimplifiedResumeHandler(Runnable contextualResumer, long currentBlockerVersion) {
+    private Runnable createSimplifiedResumeHandler(Runnable contextualResumer, Set<SchedulingHint> hints, long currentBlockerVersion) {
         return new Runnable() {
             @Override
             public void run() {
                 try {
-                    scheduler.schedule(contextualResumer);
+                    scheduler.schedule(contextualResumer, hints);
                 } catch (RejectedExecutionException ex) {
                     failure(ex);
                 }

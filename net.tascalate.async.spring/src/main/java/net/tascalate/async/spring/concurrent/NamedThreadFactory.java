@@ -38,8 +38,8 @@ final class NamedThreadFactory implements ThreadFactory {
     private final String namePrefix;
 
     NamedThreadFactory(String namePrefix) {
-        SecurityManager s = System.getSecurityManager();
-        group = (s != null) ? s.getThreadGroup() : Thread.currentThread().getThreadGroup();
+        ThreadGroup smThreadGroup = getSecurityManagerThreadGroup();
+        group = smThreadGroup != null ? smThreadGroup : Thread.currentThread().getThreadGroup();
         this.namePrefix = namePrefix == null || namePrefix.length() == 0? 
                 "pool-" + POOL_NUMBER.getAndIncrement() + "-thread-"
                 :
@@ -62,6 +62,16 @@ final class NamedThreadFactory implements ThreadFactory {
         }
         
         return result;
+    }
+    
+    private static ThreadGroup getSecurityManagerThreadGroup() {
+        try {
+            @SuppressWarnings("removal")
+            SecurityManager s = System.getSecurityManager();   
+            return s!= null ? s.getThreadGroup() : null;
+        } catch (Throwable ex) {
+            return null;
+        }
     }
     
 }

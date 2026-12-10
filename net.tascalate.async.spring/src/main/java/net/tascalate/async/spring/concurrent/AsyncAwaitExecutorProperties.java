@@ -27,13 +27,16 @@ package net.tascalate.async.spring.concurrent;
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
+import net.tascalate.async.scheduler.ExecutorThreadOwnership;
 import net.tascalate.async.spring.util.IntValueFormula;
 
 @Lazy
@@ -45,6 +48,7 @@ public class AsyncAwaitExecutorProperties {
     private Duration keepAliveTime = Duration.ofMinutes(1);
     private IntValueFormula workQueueSize = IntValueFormula.constant(Integer.MAX_VALUE);
     private String threadNamePrefix = "async-await-scheduler-thread_";
+    private SchedulingOptimizationPolicy schedulingOptimizationPolicy = SchedulingOptimizationPolicy.PESSIMISTIC;
     
     public IntValueFormula getCorePoolSize() {
         return corePoolSize;
@@ -86,6 +90,14 @@ public class AsyncAwaitExecutorProperties {
         this.threadNamePrefix = threadNamePrefix;
     }
     
+    public SchedulingOptimizationPolicy getSchedulingOptimizationPolicy() {
+        return schedulingOptimizationPolicy;
+    }
+
+    public void setSchedulingOptimizationPolicy(SchedulingOptimizationPolicy schedulingOptimization) {
+        this.schedulingOptimizationPolicy = schedulingOptimization;
+    }
+    
     public ExecutorService createExecutorService() {
         Runtime rt = Runtime.getRuntime();
         int cores = rt.availableProcessors();
@@ -93,13 +105,20 @@ public class AsyncAwaitExecutorProperties {
         int maximumPoolSizeValue = maximumPoolSize == null ? cores : maximumPoolSize.applyAsInt(cores); 
         TimeMeasurment tm = keepAliveTime == null ? new TimeMeasurment(Duration.ofMinutes(1)) : new TimeMeasurment(keepAliveTime);
         int workQueueSizeValue = workQueueSize == null ? Integer.MAX_VALUE : workQueueSize.applyAsInt(cores);
-        return new ThreadPoolExecutor(
+        
+        ThreadFactory threadFactory = new NamedThreadFactory(null == threadNamePrefix || threadNamePrefix.isEmpty() ? "async-await-scheduler-thread_" : threadNamePrefix);
+        Function<ThreadFactory, ExecutorService> constructor = tf -> new ThreadPoolExecutor(
             corePoolSizeValue > 0 ? corePoolSizeValue : cores, 
             maximumPoolSizeValue > 0 ? maximumPoolSizeValue : cores,
             tm.amount, tm.unit,
             new LinkedBlockingDeque<>(workQueueSizeValue > 0 ? workQueueSizeValue : Integer.MAX_VALUE),
-            new NamedThreadFactory(null == threadNamePrefix || threadNamePrefix.isEmpty() ? "async-await-scheduler-thread_" : threadNamePrefix)
-        );        
+            tf
+        );
+        if (schedulingOptimizationPolicy == null || schedulingOptimizationPolicy == SchedulingOptimizationPolicy.NEVER) {
+            return constructor.apply(threadFactory);
+        } else {
+            return ExecutorThreadOwnership.newManagedExecutorService(threadFactory, constructor);
+        }
 
     }
 

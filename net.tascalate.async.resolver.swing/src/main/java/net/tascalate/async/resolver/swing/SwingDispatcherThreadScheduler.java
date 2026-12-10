@@ -30,6 +30,7 @@ import java.util.concurrent.CompletionStage;
 
 import javax.swing.SwingUtilities;
 
+import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.core.CompletionStageHelper;
 import net.tascalate.async.core.RestrictedCompletableFuture;
 import net.tascalate.async.scheduler.AbstractScheduler;
@@ -54,7 +55,7 @@ public class SwingDispatcherThreadScheduler extends AbstractScheduler {
     }
 
     @Override
-    public CompletionStage<?> schedule(Runnable command) {
+    public CompletionStage<?> schedule(Runnable command, Set<SchedulingHint> hints) {
         if (SwingUtilities.isEventDispatchThread()) {
             command.run();
             return CompletableFuture.completedFuture(null);

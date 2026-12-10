@@ -67,7 +67,7 @@ public final class MutinyCallContext {
     }
     
     public static Context mutinyContext() {
-        return __MutinyCallContext.__mutinyContext(InternalCallContext.context(true)); 
+        return __MutinyCallContext.__mutinyContext(InternalCallContext.extensionContext(true)); 
     }
     
     static <R> R methodCallMustBeReplaced() {

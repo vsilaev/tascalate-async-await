@@ -36,6 +36,7 @@ import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.scheduler.AbstractScheduler;
 import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.scheduler.ExecutorThreadOwnership;
+import net.tascalate.async.scheduler.SchedulingOptimizationPolicy;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
@@ -102,15 +103,15 @@ public abstract class ReactorSchedulerAdapter extends AbstractScheduler {
         private final Predicate<Set<SchedulingHint>> optimizeScheduling;
 
         public Conservative() {
-            this(Schedulers.boundedElastic(), DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingHint.Policy.NEVER);
+            this(Schedulers.boundedElastic(), DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingOptimizationPolicy.NEVER);
         }
 
         public Conservative(Scheduler delegate) {
-            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingHint.Policy.NEVER);
+            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingOptimizationPolicy.NEVER);
         }
 
         public Conservative(Scheduler delegate, Contextualizer contextualizer) {
-            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, contextualizer, SchedulingHint.Policy.NEVER);
+            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, contextualizer, SchedulingOptimizationPolicy.NEVER);
         }
 
         public Conservative(Scheduler delegate, Predicate<Set<SchedulingHint>> optimizeScheduling) {
@@ -150,15 +151,15 @@ public abstract class ReactorSchedulerAdapter extends AbstractScheduler {
         private final Predicate<Set<SchedulingHint>> optimizeScheduling;
 
         public Optimistic() {
-            this(Schedulers.boundedElastic(), DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingHint.Policy.NEVER);
+            this(Schedulers.boundedElastic(), DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingOptimizationPolicy.NEVER);
         }
 
         public Optimistic(Scheduler delegate) {
-            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingHint.Policy.NEVER);
+            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingOptimizationPolicy.NEVER);
         }
 
         public Optimistic(Scheduler delegate, Contextualizer contextualizer) {
-            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, contextualizer, SchedulingHint.Policy.NEVER);
+            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, contextualizer, SchedulingOptimizationPolicy.NEVER);
         }
 
         public Optimistic(Scheduler delegate, Predicate<Set<SchedulingHint>> optimizeScheduling) {
@@ -266,11 +267,11 @@ public abstract class ReactorSchedulerAdapter extends AbstractScheduler {
         private final Predicate<Set<SchedulingHint>> optimizeScheduling;
 
         public Interruptible(ExecutorService executorService) {
-            this(executorService, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingHint.Policy.NEVER);
+            this(executorService, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingOptimizationPolicy.NEVER);
         }
 
         public Interruptible(ExecutorService executorService, Contextualizer contextualizer) {
-            this(executorService, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, contextualizer, SchedulingHint.Policy.NEVER);
+            this(executorService, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, contextualizer, SchedulingOptimizationPolicy.NEVER);
         }
 
         public Interruptible(ExecutorService executorService, Predicate<Set<SchedulingHint>> optimizeScheduling) {

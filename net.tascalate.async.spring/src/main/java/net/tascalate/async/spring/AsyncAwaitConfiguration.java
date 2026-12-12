@@ -40,8 +40,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 
 import net.tascalate.async.Scheduler;
-import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.scheduler.Contextualizer;
+import net.tascalate.async.scheduler.SchedulingOptimizationPolicy;
 import net.tascalate.async.spring.concurrent.AsyncAwaitExecutorProperties;
 import net.tascalate.async.spring.concurrent.TaskSchedulerFactory;
 
@@ -68,7 +68,7 @@ class AsyncAwaitConfiguration {
     @ConditionalOnMissingBean(annotation = DefaultAsyncAwaitScheduler.class)
     Scheduler defaultAsyncAwaitScheduler(@DefaultAsyncAwaitExecutor ExecutorService executor, 
                                          @DefaultAsyncAwaitContextualizer Optional<Contextualizer> contextualizer,
-                                         @Value("${async-await.executor.scheduling-optimization-policy:CONSERVATIVE}") SchedulingHint.Policy schedulingOptimizationPolicy,
+                                         @Value("${async-await.executor.scheduling-optimization-policy:CONSERVATIVE}") SchedulingOptimizationPolicy schedulingOptimizationPolicy,
                                          Optional<TaskSchedulerFactory> taskSchedulerFactory) {
         
         return taskSchedulerFactory.map(tsf -> tsf.create(executor, contextualizer.orElse(null), schedulingOptimizationPolicy))

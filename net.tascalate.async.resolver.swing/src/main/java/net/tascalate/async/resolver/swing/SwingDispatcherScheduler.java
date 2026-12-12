@@ -36,6 +36,7 @@ import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.core.RestrictedCompletableFuture;
 import net.tascalate.async.scheduler.AbstractScheduler;
 import net.tascalate.async.scheduler.Contextualizer;
+import net.tascalate.async.scheduler.SchedulingOptimizationPolicy;
 
 /**
  * Scheduler backed by Swing's Event Dispatch Thread.
@@ -53,7 +54,7 @@ public class SwingDispatcherScheduler extends AbstractScheduler {
     private final boolean isCancellable;
 
     public SwingDispatcherScheduler() {
-        this(DEFAULT_CHARACTERISTICS, (Contextualizer)null, SchedulingHint.Policy.NEVER);
+        this(DEFAULT_CHARACTERISTICS, (Contextualizer)null, SchedulingOptimizationPolicy.NEVER);
     }
 
     public SwingDispatcherScheduler(Predicate<Set<SchedulingHint>> optimizeScheduling) {
@@ -61,7 +62,7 @@ public class SwingDispatcherScheduler extends AbstractScheduler {
     }
 
     public SwingDispatcherScheduler(Set<Characteristic> characteristics) {
-        this(characteristics, (Contextualizer)null, SchedulingHint.Policy.NEVER);
+        this(characteristics, (Contextualizer)null, SchedulingOptimizationPolicy.NEVER);
     }
 
     public SwingDispatcherScheduler(Set<Characteristic> characteristics, Predicate<Set<SchedulingHint>> optimizeScheduling) {
@@ -69,7 +70,7 @@ public class SwingDispatcherScheduler extends AbstractScheduler {
     }
 
     public SwingDispatcherScheduler(Contextualizer contextualizer) {
-        this(DEFAULT_CHARACTERISTICS, contextualizer, SchedulingHint.Policy.NEVER);
+        this(DEFAULT_CHARACTERISTICS, contextualizer, SchedulingOptimizationPolicy.NEVER);
     }
 
     public SwingDispatcherScheduler(Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
@@ -77,7 +78,7 @@ public class SwingDispatcherScheduler extends AbstractScheduler {
     }
 
     public SwingDispatcherScheduler(Set<Characteristic> characteristics, Contextualizer contextualizer) {
-        this(characteristics, contextualizer, SchedulingHint.Policy.NEVER);
+        this(characteristics, contextualizer, SchedulingOptimizationPolicy.NEVER);
     }
 
     public SwingDispatcherScheduler(Set<Characteristic> characteristics, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {

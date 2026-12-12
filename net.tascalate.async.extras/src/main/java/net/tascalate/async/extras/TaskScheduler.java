@@ -34,6 +34,7 @@ import java.util.function.Predicate;
 import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.scheduler.AbstractExecutorScheduler;
 import net.tascalate.async.scheduler.Contextualizer;
+import net.tascalate.async.scheduler.SchedulingOptimizationPolicy;
 import net.tascalate.concurrent.CompletableTask;
 import net.tascalate.concurrent.Promise;
 import net.tascalate.concurrent.Promises;
@@ -70,7 +71,7 @@ public class TaskScheduler extends AbstractExecutorScheduler<ExecutorService> {
     }   
     
     public TaskScheduler(ExecutorService executor, Set<Characteristic> characteristics, Contextualizer contextualizer) {
-        this(executor, characteristics, contextualizer, SchedulingHint.Policy.NEVER);
+        this(executor, characteristics, contextualizer, SchedulingOptimizationPolicy.NEVER);
     }
     
     public TaskScheduler(ExecutorService executor, Set<Characteristic> characteristics, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {

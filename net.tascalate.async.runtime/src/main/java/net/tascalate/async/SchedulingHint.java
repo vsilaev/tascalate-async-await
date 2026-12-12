@@ -116,41 +116,4 @@ public interface SchedulingHint {
         /** The body performs a call that may block the executing thread. */
         BLOCKING_CALL
     }
-
-    enum Policy implements Predicate<Set<SchedulingHint>> {
-        ALWAYS(null) {
-            @Override
-            public boolean test(Set<SchedulingHint> hints) {
-                return true;
-            }
-        },
-        
-        NEVER(null) {
-            @Override
-            public boolean test(Set<SchedulingHint> hints) {
-                return false;
-            }
-        },
-        
-        UNLESS_INITIAL_START(ByMethodCondition.INITIAL_START.unlessSelf()),
-        
-        UNLESS_BLOCKING_CALL(ByMethodCondition.BLOCKING_CALL.unlessSelf()),
-        
-        CONSERVATIVE(SchedulingHint.unlessAny(ByMethodCondition.values()));
-
-        private final Predicate<Set<SchedulingHint>> delegate;
-
-        Policy(Predicate<Set<SchedulingHint>> delegate) {
-            this.delegate = delegate;
-        }
-
-        @Override
-        public boolean test(Set<SchedulingHint> hints) {
-            return delegate.test(hints);
-        }
-
-        public static Policy defaultPolicy() {
-            return CONSERVATIVE;
-        }
-    }
 }

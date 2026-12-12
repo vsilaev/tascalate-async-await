@@ -32,8 +32,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
-import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.scheduler.ExecutorThreadOwnership;
+import net.tascalate.async.scheduler.SchedulingOptimizationPolicy;
 import net.tascalate.async.spring.util.IntValueFormula;
 
 @Lazy
@@ -43,7 +43,7 @@ public class AsyncAwaitExecutorProperties21 {
     private IntValueFormula maximumConcurrentThreads = IntValueFormula.scale(1000, 4);
     private IntValueFormula workQueueSize = IntValueFormula.constant(Integer.MAX_VALUE);
     private String threadNamePrefix = "async-await-scheduler-vthread_";
-    private SchedulingHint.Policy schedulingOptimizationPolicy = SchedulingHint.Policy.defaultPolicy();
+    private SchedulingOptimizationPolicy schedulingOptimizationPolicy = SchedulingOptimizationPolicy.defaultPolicy();
     
     public IntValueFormula getMaximumConcurrentThreads() {
         return maximumConcurrentThreads;
@@ -69,11 +69,11 @@ public class AsyncAwaitExecutorProperties21 {
         this.threadNamePrefix = threadNamePrefix;
     }
     
-    public SchedulingHint.Policy getSchedulingOptimizationPolicy() {
+    public SchedulingOptimizationPolicy getSchedulingOptimizationPolicy() {
         return schedulingOptimizationPolicy;
     }
 
-    public void setSchedulingOptimizationPolicy(SchedulingHint.Policy schedulingOptimization) {
+    public void setSchedulingOptimizationPolicy(SchedulingOptimizationPolicy schedulingOptimization) {
         this.schedulingOptimizationPolicy = schedulingOptimization;
     }
     
@@ -87,7 +87,7 @@ public class AsyncAwaitExecutorProperties21 {
                   .name(null == threadNamePrefix || threadNamePrefix.isEmpty() ? "async-await-scheduler-vthread_" : threadNamePrefix, 0)
                   .factory();
         Function<ThreadFactory, ExecutorService> constructor =  tf -> new VirtualThreadsExecutorService(tf, maximumConcurrentThreadsValue,workQueueSizeValue);
-        if (schedulingOptimizationPolicy == null || schedulingOptimizationPolicy == SchedulingHint.Policy.NEVER) {
+        if (schedulingOptimizationPolicy == null || schedulingOptimizationPolicy == SchedulingOptimizationPolicy.NEVER) {
             return constructor.apply(threadFactory);
         } else {
             return ExecutorThreadOwnership.newManagedExecutorService(threadFactory, constructor);

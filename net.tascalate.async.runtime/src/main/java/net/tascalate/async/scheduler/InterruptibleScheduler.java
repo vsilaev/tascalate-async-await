@@ -102,7 +102,7 @@ public class InterruptibleScheduler extends AbstractExecutorScheduler<ExecutorSe
     }   
     
     public InterruptibleScheduler(ExecutorService executor, Set<Characteristic> characteristics, Contextualizer contextualizer) {
-        this(executor, characteristics, contextualizer, SchedulingHint.Policy.NEVER);
+        this(executor, characteristics, contextualizer, SchedulingOptimizationPolicy.NEVER);
     }
     
     public InterruptibleScheduler(ExecutorService executor, Set<Characteristic> characteristics, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {

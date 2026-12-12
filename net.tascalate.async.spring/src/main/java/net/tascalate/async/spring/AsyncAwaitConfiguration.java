@@ -29,6 +29,7 @@ import java.util.concurrent.ExecutorService;
 
 import org.aspectj.lang.annotation.Aspect;
 import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -39,6 +40,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 
 import net.tascalate.async.Scheduler;
+import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.spring.concurrent.AsyncAwaitExecutorProperties;
 import net.tascalate.async.spring.concurrent.TaskSchedulerFactory;
@@ -66,11 +68,11 @@ class AsyncAwaitConfiguration {
     @ConditionalOnMissingBean(annotation = DefaultAsyncAwaitScheduler.class)
     Scheduler defaultAsyncAwaitScheduler(@DefaultAsyncAwaitExecutor ExecutorService executor, 
                                          @DefaultAsyncAwaitContextualizer Optional<Contextualizer> contextualizer,
-                                         
+                                         @Value("${async-await.executor.scheduling-optimization-policy:CONSERVATIVE}") SchedulingHint.Policy schedulingOptimizationPolicy,
                                          Optional<TaskSchedulerFactory> taskSchedulerFactory) {
         
-        return taskSchedulerFactory.map(tsf -> tsf.create(executor, contextualizer.orElse(null)))
-                                   .orElseGet(() -> Scheduler.interruptible(executor, contextualizer.orElse(null)));
+        return taskSchedulerFactory.map(tsf -> tsf.create(executor, contextualizer.orElse(null), schedulingOptimizationPolicy))
+                                   .orElseGet(() -> Scheduler.interruptible(executor, contextualizer.orElse(null), schedulingOptimizationPolicy));
     }
 
     @Configuration

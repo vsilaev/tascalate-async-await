@@ -26,6 +26,7 @@ package net.tascalate.async.core;
 
 import java.lang.invoke.MethodHandles;
 import java.util.Collections;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
@@ -70,7 +71,10 @@ public class AsyncMethodExecutor {
         // Start it
         ContinuationResumer<?, Throwable> originalInvoker = new ContinuationResumer<>(continuation, asyncMethod);
         originalInvoker.setup(null, null);
-        asyncMethod.createResumeHandler(originalInvoker, SchedulingHint.Standard.METHOD_START.self()).run();
+        asyncMethod.createResumeHandler(
+            originalInvoker, 
+            asyncMethod.isBlocking() ? BLOCKING_METHOD_START : NON_BLOCKING_METHOD_START
+        ).run();
     }
 
     /**
@@ -106,7 +110,10 @@ public class AsyncMethodExecutor {
         AbstractAsyncMethod suspendedMethod = suspendParams.suspendedMethod;
         
         ContinuationResumer<? super R, Throwable> originalResumer = new ContinuationResumer<>(continuation, suspendedMethod);
-        Runnable wrappedResumer = suspendedMethod.createResumeHandler(originalResumer, Collections.emptySet());
+        Runnable wrappedResumer = suspendedMethod.createResumeHandler(
+            originalResumer, 
+            suspendedMethod.isBlocking() ? BLOCKING_METHOD_RESUME : NON_BLOCKING_METHOD_RESUME
+        );
         // Setup future and give it a chance to continue the Continuation
         try {
             future.whenComplete((r, e) -> {
@@ -305,4 +312,17 @@ public class AsyncMethodExecutor {
             }            
         }
     }
+    
+    private final static Set<SchedulingHint> NON_BLOCKING_METHOD_START = 
+        SchedulingHint.ByMethodCondition.INITIAL_START.self();
+    
+    private final static Set<SchedulingHint> BLOCKING_METHOD_START = 
+        SchedulingHint.ByMethodCondition.BLOCKING_CALL.and(
+        SchedulingHint.ByMethodCondition.INITIAL_START);
+    
+    private final static Set<SchedulingHint> NON_BLOCKING_METHOD_RESUME = 
+        Collections.emptySet();
+    
+    private final static Set<SchedulingHint> BLOCKING_METHOD_RESUME = 
+        SchedulingHint.ByMethodCondition.BLOCKING_CALL.self();
 }

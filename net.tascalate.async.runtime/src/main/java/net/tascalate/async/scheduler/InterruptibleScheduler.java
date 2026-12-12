@@ -24,99 +24,120 @@
  */
 package net.tascalate.async.scheduler;
 
-import java.util.EnumSet;
+import java.util.Collections;
+import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.function.Predicate;
 
 import net.tascalate.async.SchedulingHint;
-import net.tascalate.async.core.CompletionStageHelper;
 import net.tascalate.async.core.RestrictedCompletableFuture;
 
 public class InterruptibleScheduler extends AbstractExecutorScheduler<ExecutorService> {
     
+    private static final Set<Characteristic> DEFAULT_CHARACTERISTICS =
+            Collections.singleton(Characteristic.INTERRUPTIBLE);
+    
+    private static final class Scheduled extends RestrictedCompletableFuture<Void> {
+        private Future<?> delegate;
+        private boolean cancelled;
+        private boolean interruptOnCancel;
+
+        @Override
+        public boolean cancel(boolean mayInterruptIfRunning) {
+            if (!super.cancel(mayInterruptIfRunning)) {
+                return false;
+            }
+            Future<?> f;
+            synchronized (this) {
+                cancelled = true;
+                interruptOnCancel = mayInterruptIfRunning;
+                f = delegate;
+            }
+            if (f != null) {
+                f.cancel(mayInterruptIfRunning);
+            }
+            return true;
+        }
+
+        void attach(Future<?> f) {
+            boolean cancelNow, interrupt;
+            synchronized (this) {
+                delegate = f;
+                cancelNow = cancelled;
+                interrupt = interruptOnCancel;
+            }
+            if (cancelNow) {
+                f.cancel(interrupt);
+            }
+        }
+    }
+    
     private final Predicate<Set<SchedulingHint>> optimizeScheduling;
     
     public InterruptibleScheduler(ExecutorService executor) {
-        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), (Contextualizer)null);
+        this(executor, DEFAULT_CHARACTERISTICS, Contextualizer.NOP);
     }
     
     public InterruptibleScheduler(ExecutorService executor, Predicate<Set<SchedulingHint>> optimizeScheduling) {
-        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), null, optimizeScheduling);
+        this(executor, DEFAULT_CHARACTERISTICS, null, optimizeScheduling);
     }
     
-    public InterruptibleScheduler(ExecutorService executor, Set<Characteristics> characteristics) {
-        this(executor, characteristics, (Contextualizer)null);
+    public InterruptibleScheduler(ExecutorService executor, Set<Characteristic> characteristics) {
+        this(executor, characteristics, Contextualizer.NOP);
     }
     
-    public InterruptibleScheduler(ExecutorService executor, Set<Characteristics> characteristics, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+    public InterruptibleScheduler(ExecutorService executor, Set<Characteristic> characteristics, Predicate<Set<SchedulingHint>> optimizeScheduling) {
         this(executor, characteristics, null, optimizeScheduling);
     }
 
     public InterruptibleScheduler(ExecutorService executor, Contextualizer contextualizer) {
-        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), contextualizer);
+        this(executor, DEFAULT_CHARACTERISTICS, contextualizer);
     }
     
     public InterruptibleScheduler(ExecutorService executor, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
-        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), contextualizer, optimizeScheduling);
+        this(executor, DEFAULT_CHARACTERISTICS, contextualizer, optimizeScheduling);
     }   
     
-    public InterruptibleScheduler(ExecutorService executor, Set<Characteristics> characteristics, Contextualizer contextualizer) {
-        this(executor, characteristics, contextualizer, SchedulingHint.OPTIMIZE_PESSIMISTIC);
+    public InterruptibleScheduler(ExecutorService executor, Set<Characteristic> characteristics, Contextualizer contextualizer) {
+        this(executor, characteristics, contextualizer, SchedulingHint.Policy.NEVER);
     }
     
-    public InterruptibleScheduler(ExecutorService executor, Set<Characteristics> characteristics, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
-        super(executor, ensureInterruptibleCharacteristic(characteristics), contextualizer);
-        this.optimizeScheduling = optimizeScheduling;
+    public InterruptibleScheduler(ExecutorService executor, Set<Characteristic> characteristics, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+        super(executor, requireInterruptible(characteristics), contextualizer);
+        this.optimizeScheduling = Objects.requireNonNull(optimizeScheduling, "optimizeScheduling");
     }
     
     @Override
-    public CompletableFuture<?> schedule(Runnable command, Set<SchedulingHint> hints) {
+    public CompletionStage<?> schedule(Runnable command, Set<SchedulingHint> hints) {
         if (optimizeScheduling.test(hints) && canScheduleOnCurrentThread()) {
             try {
                 command.run();
-                return RestrictedCompletableFuture.completedFuture(null);
+                return success();
             } catch (Throwable ex) {
-                RestrictedCompletableFuture<?> failure = new RestrictedCompletableFuture<Void>();
-                CompletionStageHelper.completeFailure(failure, ex);
-                return failure;
+                return failure(ex);
             }
         }
         
-        Future<?>[] delegate = {null};
-        RestrictedCompletableFuture<?> result = new RestrictedCompletableFuture<Void>() {
-            @Override
-            public boolean cancel(boolean mayInterruptIfRunning) {
-                if (super.cancel(mayInterruptIfRunning)) {
-                    delegate[0].cancel(mayInterruptIfRunning);
-                    return true;
-                } else {
-                    return false;
-                }
+        Scheduled result = new Scheduled();
+        Runnable wrapped = () -> {
+            if (result.isCancelled()) {
+                return;
+            }
+            try {
+                command.run();
+                success(result, null);
+            } catch (Throwable ex) {
+                failure(result, ex);
             }
         };
-        Runnable wrapped = new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    command.run();
-                    CompletionStageHelper.completeSuccess(result, null);
-                } catch (Throwable ex) {
-                    CompletionStageHelper.completeFailure(result, ex);
-                    throw ex;
-                }
-            }
-        };
-        delegate[0] = executor.submit(wrapped);
-        return result;
-    }
-    
-    private static Set<Characteristics> ensureInterruptibleCharacteristic(Set<Characteristics> characteristics) {
-        if (null != characteristics && characteristics.contains(Characteristics.INTERRUPTIBLE)) {
-            return characteristics;
+        try {
+            result.attach(executor.submit(wrapped));
+        } catch (Throwable ex) {
+            failure(result, ex);
         }
-        throw new IllegalArgumentException("Characteristics must contain " + Characteristics.INTERRUPTIBLE);
+        return result;
     }
 }

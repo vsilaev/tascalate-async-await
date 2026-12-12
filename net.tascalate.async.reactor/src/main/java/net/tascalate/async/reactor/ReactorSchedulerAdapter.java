@@ -24,53 +24,281 @@
  */
 package net.tascalate.async.reactor;
 
-import java.util.EnumSet;
-import java.util.Optional;
+import java.util.Collections;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletionStage;
-import java.util.function.Function;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.function.Predicate;
 
-import net.tascalate.async.Scheduler;
 import net.tascalate.async.SchedulingHint;
+import net.tascalate.async.scheduler.AbstractScheduler;
 import net.tascalate.async.scheduler.Contextualizer;
+import net.tascalate.async.scheduler.ExecutorThreadOwnership;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
+import reactor.core.scheduler.Schedulers;
 
-public class ReactorSchedulerAdapter implements Scheduler {
-    private final reactor.core.scheduler.Scheduler delegate;
-    private final Contextualizer contextualizer;
+/**
+ * Base class for schedulers backed by a Reactor {@link Scheduler}.
+ * <p>
+ * Concrete subclasses decide:
+ * <ul>
+ *   <li>Which Reactor scheduler to use as the delegate.</li>
+ *   <li>Whether to allow inline execution on the calling thread.</li>
+ *   <li>Which {@link Characteristic}s to advertise.</li>
+ * </ul>
+ */
+public abstract class ReactorSchedulerAdapter extends AbstractScheduler {
     
-    public ReactorSchedulerAdapter(reactor.core.scheduler.Scheduler delegate) {
-        this(delegate, Contextualizer.NOP);
+    static final Set<Characteristic> DEFAULT_INTERRUPTIBLE_CHARACTERISTICS =
+        Collections.singleton(Characteristic.INTERRUPTIBLE);
+
+    protected final Scheduler delegate;
+
+    protected ReactorSchedulerAdapter(Scheduler delegate, Set<Characteristic> characteristics, Contextualizer contextualizer) {
+        super(characteristics, contextualizer);
+        this.delegate = Objects.requireNonNull(delegate, "delegate");
     }
-    
-    public ReactorSchedulerAdapter(reactor.core.scheduler.Scheduler delegate, Contextualizer contextualizer) {
-        this.delegate = delegate;
-        this.contextualizer = contextualizer != null ? contextualizer : Contextualizer.NOP;
-    }
-    
+
     @Override
-    public Set<Characteristics> characteristics() {
-        return EnumSet.of(Scheduler.Characteristics.INTERRUPTIBLE);
+    public CompletionStage<?> schedule(Runnable command, Set<SchedulingHint> hints) {
+        if (shouldInline(hints)) {
+            try {
+                command.run();
+                return success();
+            } catch (Throwable ex) {
+                return failure(ex);
+            }
+        }
+
+        try {
+            return Mono.fromRunnable(command)
+                       .subscribeOn(delegate)
+                       .toFuture();
+        } catch (Throwable ex) {
+            return failure(ex);
+        }
     }
-    
-    @Override
-    public Runnable contextualize(Runnable resumeContinuation) {
-        return contextualizer.contextualize(resumeContinuation);
+
+    /**
+     * Decide whether to run {@code command} inline on the calling thread.
+     */
+    protected abstract boolean shouldInline(Set<SchedulingHint> hints);
+
+    // =========================================================================
+    // Reactor Scheduler-based variants
+    // =========================================================================
+
+    /**
+     * Conservative inlining: wraps a Reactor {@link Scheduler} (default: {@code boundedElastic()}),
+     * advertises {@link Characteristic#INTERRUPTIBLE}, and allows inline execution only when
+     * the current thread is not interrupted and not a Reactor {@code NonBlocking} thread.
+     * <p>
+     * This is the safe default: it prevents accidental blocking of Reactor event loops.
+     */
+    public static class Conservative extends ReactorSchedulerAdapter {
+        private final Predicate<Set<SchedulingHint>> optimizeScheduling;
+
+        public Conservative() {
+            this(Schedulers.boundedElastic(), DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingHint.Policy.NEVER);
+        }
+
+        public Conservative(Scheduler delegate) {
+            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingHint.Policy.NEVER);
+        }
+
+        public Conservative(Scheduler delegate, Contextualizer contextualizer) {
+            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, contextualizer, SchedulingHint.Policy.NEVER);
+        }
+
+        public Conservative(Scheduler delegate, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, optimizeScheduling);
+        }
+
+        public Conservative(Scheduler delegate, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, contextualizer, optimizeScheduling);
+        }
+
+        public Conservative(Scheduler delegate,
+                            Set<Characteristic> characteristics,
+                            Contextualizer contextualizer,
+                            Predicate<Set<SchedulingHint>> optimizeScheduling) {
+            
+            super(delegate, requireInterruptible(characteristics), contextualizer);
+            this.optimizeScheduling = Objects.requireNonNull(optimizeScheduling, "optimizeScheduling");
+        }
+
+        @Override
+        protected boolean shouldInline(Set<SchedulingHint> hints) {
+            return optimizeScheduling.test(hints) && 
+                   !Thread.currentThread().isInterrupted() && 
+                   !Schedulers.isInNonBlockingThread();
+        }
     }
-    
-    @Override
-    public <T, R> Function<T, R> contextualize(Function<T, R> deferredAction) {
-        return contextualizer.contextualize(deferredAction);
+
+    /**
+     * Optimistic inlining: wraps a Reactor {@link Scheduler}, advertises
+     * {@link Characteristic#INTERRUPTIBLE}, and allows inline execution on any thread
+     * (including Reactor {@code NonBlocking} threads) when the hints policy permits.
+     * <p>
+     * Use this only when you are certain the continuation will not block, or when the 
+     * hints policy already excludes blocking calls.
+     */
+    public static class Optimistic extends ReactorSchedulerAdapter {
+        private final Predicate<Set<SchedulingHint>> optimizeScheduling;
+
+        public Optimistic() {
+            this(Schedulers.boundedElastic(), DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingHint.Policy.NEVER);
+        }
+
+        public Optimistic(Scheduler delegate) {
+            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingHint.Policy.NEVER);
+        }
+
+        public Optimistic(Scheduler delegate, Contextualizer contextualizer) {
+            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, contextualizer, SchedulingHint.Policy.NEVER);
+        }
+
+        public Optimistic(Scheduler delegate, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, optimizeScheduling);
+        }
+
+        public Optimistic(Scheduler delegate, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+            this(delegate, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, contextualizer, optimizeScheduling);
+        }
+
+        public Optimistic(Scheduler delegate,
+                          Set<Characteristic> characteristics,
+                          Contextualizer contextualizer,
+                          Predicate<Set<SchedulingHint>> optimizeScheduling) {
+            super(delegate, requireInterruptible(characteristics), contextualizer);
+            this.optimizeScheduling = Objects.requireNonNull(optimizeScheduling, "optimizeScheduling");
+        }
+
+        @Override
+        protected boolean shouldInline(Set<SchedulingHint> hints) {
+            return optimizeScheduling.test(hints) && !Thread.currentThread().isInterrupted();
+        }
     }
-    
-    @Override
-    public CompletionStage<?> schedule(Runnable runnable, Set<SchedulingHint> hints) {
-        return Mono.just(runnable)
-                   .subscribeOn(delegate)
-                   .map(r -> {
-                       r.run();
-                       return Optional.empty();
-                   })
-                   .toFuture();
+
+    // =========================================================================
+    // Executor-based variants
+    // =========================================================================
+
+    /**
+     * Wraps a plain {@link Executor} via {@link Schedulers#fromExecutor(Executor)}.
+     * <p>
+     * Advertises only {@link Characteristic#CANCELLABLE} (not {@link Characteristic#INTERRUPTIBLE}),
+     * because the underlying executor cannot interrupt a running task.
+     * <p>
+     * Never allows inline execution; all work is submitted to the executor.
+     * Mirrors the semantics of {@code SimpleScheduler}.
+     */
+    public static class CancelOnly extends ReactorSchedulerAdapter {
+
+        private static final Set<Characteristic> DEFAULT_CHARACTERISTICS =
+            Collections.singleton(Characteristic.CANCELLABLE);
+
+        public CancelOnly(Executor executor) {
+            this(Schedulers.fromExecutor(executor), DEFAULT_CHARACTERISTICS, Contextualizer.NOP);
+        }
+
+        public CancelOnly(Executor executor, Contextualizer contextualizer) {
+            this(Schedulers.fromExecutor(executor), DEFAULT_CHARACTERISTICS, contextualizer);
+        }
+
+        public CancelOnly(Scheduler delegate,
+                                Set<Characteristic> characteristics,
+                                Contextualizer contextualizer) {
+            super(delegate, requireStrictlyCancellable(characteristics), contextualizer);
+        }
+
+        @Override
+        protected boolean shouldInline(Set<SchedulingHint> hints) {
+            return false;
+        }
+        
+        private static Set<Characteristic> requireStrictlyCancellable(Set<Characteristic> characteristics) {
+            if (characteristics == null || characteristics.isEmpty()) {
+                throw new IllegalArgumentException("Characteristics must imply " + Characteristic.CANCELLABLE);
+            }
+
+            boolean cancellable = false;
+            boolean interruptible = false;
+
+            for (Characteristic c : characteristics) {
+                if (c.implies(Characteristic.CANCELLABLE)) {
+                    cancellable = true;
+                }
+                if (c.implies(Characteristic.INTERRUPTIBLE)) {
+                    interruptible = true;
+                }
+            }
+
+            if (interruptible) {
+                throw new IllegalArgumentException("Characteristics must not imply " + Characteristic.INTERRUPTIBLE);
+            }
+            if (!cancellable) {
+                throw new IllegalArgumentException("Characteristics must imply " + Characteristic.CANCELLABLE);
+            }
+
+            return characteristics;
+        }
+    }
+
+    /**
+     * Wraps an {@link ExecutorService} via {@link Schedulers#fromExecutorService(ExecutorService)}.
+     * <p>
+     * Advertises {@link Characteristic#INTERRUPTIBLE}, and allows inline execution when:
+     * <ul>
+     *   <li>The hints policy permits it.</li>
+     *   <li>The current thread is not interrupted.</li>
+     *   <li>The current thread is owned by the wrapped {@link ExecutorService}.</li>
+     * </ul>
+     * <p>
+     * Mirrors the semantics of {@code InterruptibleScheduler}.
+     */
+    public static class Interruptible extends ReactorSchedulerAdapter {
+
+        private final ExecutorService executorService;
+        private final Predicate<Set<SchedulingHint>> optimizeScheduling;
+
+        public Interruptible(ExecutorService executorService) {
+            this(executorService, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, SchedulingHint.Policy.NEVER);
+        }
+
+        public Interruptible(ExecutorService executorService, Contextualizer contextualizer) {
+            this(executorService, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, contextualizer, SchedulingHint.Policy.NEVER);
+        }
+
+        public Interruptible(ExecutorService executorService, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+            this(executorService, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, Contextualizer.NOP, optimizeScheduling);
+        }
+
+        public Interruptible(ExecutorService executorService, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+            this(executorService, DEFAULT_INTERRUPTIBLE_CHARACTERISTICS, contextualizer, optimizeScheduling);
+        }
+
+        public Interruptible(ExecutorService executorService,
+                             Set<Characteristic> characteristics,
+                             Contextualizer contextualizer,
+                             Predicate<Set<SchedulingHint>> optimizeScheduling) {
+            super(Schedulers.fromExecutorService(executorService), requireInterruptible(characteristics), contextualizer);
+            this.executorService = Objects.requireNonNull(executorService, "executorService");
+            this.optimizeScheduling = Objects.requireNonNull(optimizeScheduling, "optimizeScheduling");
+        }
+
+        @Override
+        protected boolean shouldInline(Set<SchedulingHint> hints) {
+            return optimizeScheduling.test(hints) && canScheduleOnCurrentThread();
+        }
+
+        private boolean canScheduleOnCurrentThread() {
+            Thread currentThread = Thread.currentThread();
+            return !currentThread.isInterrupted()
+                   && ExecutorThreadOwnership.isOwnerOf(executorService, currentThread);
+        }
     }
 }

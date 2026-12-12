@@ -30,6 +30,9 @@ module net.tascalate.async.resolver.swing {
     
     requires static metainf.services;
     
+    // Application should install it's concrete implementation via subclassing
+    /*
     provides net.tascalate.async.spi.SchedulerResolver 
-             with net.tascalate.async.resolver.swing.GetSwingDispatcherThreadScheduler;
+             with net.tascalate.async.resolver.swing.SwingDispatcherSchedulerProvider;
+    */
 }

@@ -24,16 +24,17 @@
  */
 package net.tascalate.async.scheduler;
 
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 
-abstract public class AbstractExecutorScheduler<T extends Executor> extends AbstractScheduler {
+public abstract class AbstractExecutorScheduler<T extends Executor> extends AbstractScheduler {
     
     protected final T executor;
     
-    protected AbstractExecutorScheduler(T executor, Set<Characteristics> characteristics, Contextualizer contextualizer) {
+    protected AbstractExecutorScheduler(T executor, Set<Characteristic> characteristics, Contextualizer contextualizer) {
         super(characteristics, contextualizer);
-        this.executor = executor;
+        this.executor = Objects.requireNonNull(executor, "executor");
     }
     
     protected boolean canScheduleOnCurrentThread() {

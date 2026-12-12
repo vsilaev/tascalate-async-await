@@ -24,7 +24,8 @@
  */
 package net.tascalate.async.extras;
 
-import java.util.EnumSet;
+import java.util.Collections;
+import java.util.Objects;
 import java.util.Set;
 
 import java.util.concurrent.ExecutorService;
@@ -38,39 +39,43 @@ import net.tascalate.concurrent.Promise;
 import net.tascalate.concurrent.Promises;
 
 public class TaskScheduler extends AbstractExecutorScheduler<ExecutorService> {
+    
+    private static final Set<Characteristic> DEFAULT_CHARACTERISTICS =
+            Collections.singleton(Characteristic.INTERRUPTIBLE);
+
     private final Predicate<Set<SchedulingHint>> optimizeScheduling;
 
     public TaskScheduler(ExecutorService executor) {
-        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), (Contextualizer)null);
+        this(executor, DEFAULT_CHARACTERISTICS, Contextualizer.NOP);
     }
     
     public TaskScheduler(ExecutorService executor, Predicate<Set<SchedulingHint>> optimizeScheduling) {
-        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), null, optimizeScheduling);
+        this(executor, DEFAULT_CHARACTERISTICS, null, optimizeScheduling);
     }
     
-    public TaskScheduler(ExecutorService executor, Set<Characteristics> characteristics) {
-        this(executor, characteristics, (Contextualizer)null);
+    public TaskScheduler(ExecutorService executor, Set<Characteristic> characteristics) {
+        this(executor, characteristics, Contextualizer.NOP);
     }
     
-    public TaskScheduler(ExecutorService executor, Set<Characteristics> characteristics, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+    public TaskScheduler(ExecutorService executor, Set<Characteristic> characteristics, Predicate<Set<SchedulingHint>> optimizeScheduling) {
         this(executor, characteristics, null, optimizeScheduling);
     }
 
     public TaskScheduler(ExecutorService executor, Contextualizer contextualizer) {
-        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), contextualizer);
+        this(executor, DEFAULT_CHARACTERISTICS, contextualizer);
     }
     
     public TaskScheduler(ExecutorService executor, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
-        this(executor, EnumSet.of(Characteristics.INTERRUPTIBLE), contextualizer, optimizeScheduling);
+        this(executor, DEFAULT_CHARACTERISTICS, contextualizer, optimizeScheduling);
     }   
     
-    public TaskScheduler(ExecutorService executor, Set<Characteristics> characteristics, Contextualizer contextualizer) {
-        this(executor, characteristics, contextualizer, SchedulingHint.OPTIMIZE_PESSIMISTIC);
+    public TaskScheduler(ExecutorService executor, Set<Characteristic> characteristics, Contextualizer contextualizer) {
+        this(executor, characteristics, contextualizer, SchedulingHint.Policy.NEVER);
     }
     
-    public TaskScheduler(ExecutorService executor, Set<Characteristics> characteristics, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
-        super(executor, ensureInterruptibleCharacteristic(characteristics), contextualizer);
-        this.optimizeScheduling = optimizeScheduling;
+    public TaskScheduler(ExecutorService executor, Set<Characteristic> characteristics, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+        super(executor, requireInterruptible(characteristics), contextualizer);
+        this.optimizeScheduling = Objects.requireNonNull(optimizeScheduling, "optimizeScheduling");
     }
     
     @Override
@@ -83,13 +88,10 @@ public class TaskScheduler extends AbstractExecutorScheduler<ExecutorService> {
                 return Promises.failure(ex);
             }
         }
-        return CompletableTask.runAsync(command, executor);
-    }
-    
-    private static Set<Characteristics> ensureInterruptibleCharacteristic(Set<Characteristics> characteristics) {
-        if (null != characteristics && characteristics.contains(Characteristics.INTERRUPTIBLE)) {
-            return characteristics;
+        try {
+            return CompletableTask.runAsync(command, executor);
+        } catch (Throwable ex) {
+            return Promises.failure(ex);
         }
-        throw new IllegalArgumentException("Characteristics must contains " + Characteristics.INTERRUPTIBLE);
     }
 }

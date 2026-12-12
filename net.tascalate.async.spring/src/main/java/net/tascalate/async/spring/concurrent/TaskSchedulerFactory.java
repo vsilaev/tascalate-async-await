@@ -24,14 +24,16 @@
  */
 package net.tascalate.async.spring.concurrent;
 
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Predicate;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import net.tascalate.async.Scheduler;
+import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.extras.TaskScheduler;
 import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.concurrent.CompletableTask;
@@ -41,13 +43,7 @@ import net.tascalate.concurrent.CompletableTask;
 @ConditionalOnClass({TaskScheduler.class, CompletableTask.class})
 public class TaskSchedulerFactory {
     
-    private final SchedulingOptimizationPolicy schedulingOptimizationPolicy;
-    
-    public TaskSchedulerFactory(@Value("${async-await.executor.scheduling-optimization-policy:PESSIMISTIC}") SchedulingOptimizationPolicy schedulingOptimizationPolicy) {
-        this.schedulingOptimizationPolicy = schedulingOptimizationPolicy;
-    }
-    
-    public Scheduler create(ExecutorService executorService, Contextualizer contextualizer) {
-        return new TaskScheduler(executorService, contextualizer, schedulingOptimizationPolicy.asPredicate());
+    public Scheduler create(ExecutorService executorService, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+        return new TaskScheduler(executorService, contextualizer, optimizeScheduling);
     }
 }

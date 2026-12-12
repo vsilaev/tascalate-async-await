@@ -57,6 +57,7 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
     CompletableFuture<?> future;
     
     private final Scheduler scheduler;
+    private final boolean isCancellable;
     
     private volatile State state = State.INITIAL;
     private volatile long blockerVersion = 0;
@@ -70,6 +71,7 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
     protected AbstractAsyncMethod(Scheduler scheduler) {
         this.future = new ResultPromise<>();
         this.scheduler = scheduler != null ? scheduler : Scheduler.sameThreadContextless();
+        this.isCancellable = this.scheduler.hasCharacteristic(Scheduler.Characteristic.CANCELLABLE);
     }
 
     @Override
@@ -122,6 +124,10 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
         return state == State.RUNNING;
     }
     
+    protected boolean isBlocking() {
+        return false;
+    }
+    
     protected final boolean interrupted() {
         return future.isCancelled();
     }
@@ -154,14 +160,14 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
     final Runnable createResumeHandler(Runnable originalResumer, Set<SchedulingHint> hints) {
         long currentBlockerVersion = blockerVersion;
         Runnable contextualResumer = scheduler.contextualize(originalResumer);
-        if (scheduler.characteristics().contains(Scheduler.Characteristics.INTERRUPTIBLE)) {
-            return createInterruptibleResumeHandler(contextualResumer, hints, currentBlockerVersion);
+        if (isCancellable) {
+            return createCancellableResumeHandler(contextualResumer, hints, currentBlockerVersion);
         } else {
             return createSimplifiedResumeHandler(contextualResumer, hints, currentBlockerVersion);
         }        
     }
     
-    private Runnable createInterruptibleResumeHandler(Runnable contextualResumer, Set<SchedulingHint> hints, long currentBlockerVersion) {
+    private Runnable createCancellableResumeHandler(Runnable contextualResumer, Set<SchedulingHint> hints, long currentBlockerVersion) {
         return new Runnable() {
             @Override
             public void run() {

@@ -25,11 +25,14 @@
 package net.tascalate.async;
 
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.scheduler.InterruptibleScheduler;
@@ -37,19 +40,62 @@ import net.tascalate.async.scheduler.SimpleScheduler;
 
 public interface Scheduler {
     
-    public enum Characteristics {
-        INTERRUPTIBLE;
+    enum Characteristic {
+        CANCELLABLE,
+        INTERRUPTIBLE(CANCELLABLE);
+
+        private final Set<Characteristic> closure;
+
+        Characteristic(Characteristic... directlyImplied) {
+            Set<Characteristic> all = new HashSet<>(4);
+            all.add(this);
+            for (Characteristic c : directlyImplied) {
+                all.addAll(Objects.requireNonNull(c, "directlyImplied").closure);
+            }
+            this.closure = Collections.unmodifiableSet(all);
+        }
+
+        /** Full transitive closure, including {@code this}. Immutable. */
+        public Set<Characteristic> implied() {
+            return closure;
+        }
+
+        public boolean implies(Characteristic other) {
+            return closure.contains(other);
+        }
+        
+        public static Set<Characteristic> expand(Set<Characteristic> declared) {
+            if (declared == null || declared.isEmpty()) {
+                return Collections.emptySet();
+            }
+            Set<Characteristic> all = new HashSet<>(declared.size() * 2);
+            for (Characteristic c : declared) {
+                all.addAll(c.implied());
+            }
+            return Collections.unmodifiableSet(all);
+        }
     }
     
-    default Set<Characteristics> characteristics() {
+    default Set<Characteristic> characteristics() {
         return Collections.emptySet();
+    }
+    
+    default boolean hasCharacteristic(Characteristic c) {
+        for (Characteristic k : characteristics()) {
+            if (k.implies(c)) {
+                return true;
+            }
+        }
+        return false;
     }
     
     default Runnable contextualize(Runnable resumeContinuation) {
         return resumeContinuation;
     }
     
-    public <T, R> Function<T, R> contextualize(Function<T, R> deferredAction);
+    default <T, R> Function<T, R> contextualize(Function<T, R> deferredAction) {
+        return deferredAction;
+    }
     
     abstract public CompletionStage<?> schedule(Runnable runnable, Set<SchedulingHint> hints);
 
@@ -79,5 +125,9 @@ public interface Scheduler {
     
     public static Scheduler interruptible(ExecutorService executor, Contextualizer contextualizer) {
         return new InterruptibleScheduler(executor, contextualizer);
+    }
+    
+    public static Scheduler interruptible(ExecutorService executor, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
+        return new InterruptibleScheduler(executor, contextualizer, optimizeScheduling);
     }
 }

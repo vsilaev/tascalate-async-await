@@ -226,6 +226,26 @@ abstract public class AbstractAsyncMethodTransformer {
         addAnonymousClassConstructor(asyncRunnableClass, superClassType, outerClassField);
         addAnonymousClassRunMethod(asyncRunnableClass, outerClassField);
         addAnonymousClassToStringMethod(asyncRunnableClass, superClassType);
+        
+        boolean isBlockingAsyncMethod =
+        invisibleAnnotationsOf(originalAsyncMethod)
+        .stream()
+        .filter(an -> ASYNC_ANNOTATION_DESCRIPTOR.equals(an.desc))
+        .map(an -> an.values == null ? Collections.emptyList() : an.values)
+        .anyMatch(values -> {
+            for (int i = 0; i < values.size(); i += 2) {
+                String key = (String) values.get(i);
+                Object value = values.get(i + 1);
+                if ("blocking".equals(key) && Boolean.TRUE.equals(value)) {
+                    return true;
+                }
+            }
+            return false;
+        });
+        
+        if (isBlockingAsyncMethod) {
+            addAnonymousClassIsBlockingMethod(asyncRunnableClass);
+        }
         return asyncRunnableClass;
     }
     
@@ -295,6 +315,21 @@ abstract public class AbstractAsyncMethodTransformer {
         result.visitInsn(ARETURN);
         result.visitMaxs(3, 1);
         return result;
+    }
+    
+    private void addAnonymousClassIsBlockingMethod(ClassNode asyncRunnableClass) {
+        MethodVisitor mv = asyncRunnableClass.visitMethod(
+            ACC_PROTECTED, 
+            "isBlocking", 
+            Type.getMethodDescriptor(Type.BOOLEAN_TYPE), 
+            null, 
+            null
+        );
+        mv.visitCode();
+        mv.visitInsn(ICONST_1); // Push 'true' (1) onto the stack
+        mv.visitInsn(IRETURN);  // Return boolean
+        mv.visitMaxs(1, 1);     // Max stack 1, max locals 1 (this)
+        mv.visitEnd();
     }
     
     private MethodVisitor addAnonymousClassMetadata(ClassNode asyncRunnableClass) {

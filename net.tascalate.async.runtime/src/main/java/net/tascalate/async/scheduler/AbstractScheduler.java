@@ -26,43 +26,95 @@ package net.tascalate.async.scheduler;
 
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 
 import net.tascalate.async.Scheduler;
+import net.tascalate.async.core.CompletionStageHelper;
+import net.tascalate.async.core.RestrictedCompletableFuture;
 
 public abstract class AbstractScheduler implements Scheduler {
-    private final Set<Characteristics> characteristics;
+    private final Set<Characteristic> declared;
+    private final Set<Characteristic> effective;
     private final Contextualizer contextualizer;
-    
-    protected AbstractScheduler(Set<Characteristics> characteristics, Contextualizer contextualizer) {
-        this.characteristics = null != characteristics ? Collections.unmodifiableSet(characteristics) : EnumSet.noneOf(Scheduler.Characteristics.class);
-        this.contextualizer  = contextualizer;
+
+    protected AbstractScheduler(Set<Characteristic> characteristics, Contextualizer contextualizer) {
+        this.declared = (null == characteristics || characteristics.isEmpty())
+            ? Collections.emptySet()
+            : Collections.unmodifiableSet(EnumSet.copyOf(characteristics));
+        this.effective = Characteristic.expand(this.declared);
+        this.contextualizer = contextualizer == null ? Contextualizer.NOP : contextualizer;
     }
-    
+
     @Override
-    public Set<Characteristics> characteristics() {
-        return characteristics;
+    public Set<Characteristic> characteristics() {
+        return declared;
     }
-    
-    
+
+    @Override
+    public boolean hasCharacteristic(Characteristic c) {
+        return effective.contains(Objects.requireNonNull(c, "characteristic"));
+    }
+
     @Override
     public Runnable contextualize(Runnable resumeContinuation) {
-        return contextualizer == null ? resumeContinuation : contextualizer.contextualize(resumeContinuation);
-    } 
-    
+        return contextualizer.contextualize(resumeContinuation);
+    }
+
     @Override
     public <T, R> Function<T, R> contextualize(Function<T, R> deferredAction) {
-        return contextualizer == null ? deferredAction : contextualizer.contextualize(deferredAction);
+        return contextualizer.contextualize(deferredAction);
     }
-    
+
     @Override
     public String toString() {
+        String name = getClass().getSimpleName();
         return String.format(
             "%s[characteristics=%s, contextualizer=%s]",
-            getClass().getSimpleName(), 
-            characteristics, 
-            null == contextualizer || Function.identity().equals(contextualizer) ? "<none>" : contextualizer.toString()
+            name.isEmpty() ? getClass().getName() : name,
+            declared,
+            null == contextualizer ? "<none>" : contextualizer
         );
+    }
+
+    protected static <T> boolean success(RestrictedCompletableFuture<T> result, T value) {
+        return CompletionStageHelper.completeSuccess(result, value);
+    }
+    
+    protected static <T> boolean failure(RestrictedCompletableFuture<T> result, Throwable exception) {
+        return CompletionStageHelper.completeFailure(result, exception);
+    }
+
+    
+    protected static <T> CompletionStage<T> success() {
+        return success(null);
+    }
+    
+    protected static <T> CompletionStage<T> success(T value) {
+        RestrictedCompletableFuture<T> success = new RestrictedCompletableFuture<>();
+        CompletionStageHelper.completeSuccess(success, value);
+        return success;
+    }
+
+    
+    protected static <T> CompletionStage<T> failure(Throwable ex) {
+        RestrictedCompletableFuture<T> failure = new RestrictedCompletableFuture<>();
+        CompletionStageHelper.completeFailure(failure, ex);
+        return failure;
+    }
+    
+    
+    protected static Set<Characteristic> requireInterruptible(Set<Characteristic> characteristics) {
+        if (null != characteristics) {
+            for (Characteristic c : characteristics) {
+                if (c.implies(Characteristic.INTERRUPTIBLE)) {
+                    return characteristics;
+                }
+            }
+        }
+        throw new IllegalArgumentException(
+            "Characteristics must imply " + Characteristic.INTERRUPTIBLE + ", got: " + characteristics);
     }
 }

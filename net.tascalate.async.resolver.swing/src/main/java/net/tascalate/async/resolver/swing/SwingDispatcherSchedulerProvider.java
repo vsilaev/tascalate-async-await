@@ -28,17 +28,18 @@ import java.lang.invoke.MethodHandles;
 
 import javax.swing.SwingUtilities;
 
-import org.kohsuke.MetaInfServices;
-
 import net.tascalate.async.Scheduler;
 import net.tascalate.async.spi.MethodDefinition;
 import net.tascalate.async.spi.SchedulerResolver;
 
-@MetaInfServices
-public class GetSwingDispatcherThreadScheduler implements SchedulerResolver {
+/*
+@org.kohsuke.MetaInfServices
+*/
+public abstract class SwingDispatcherSchedulerProvider implements SchedulerResolver {
 
-    private final Scheduler swingDispatcherThreadScheduler = new SwingDispatcherThreadScheduler(); 
-    
+    // Volatile ensures safe publication across threads
+    private volatile Scheduler scheduler;
+
     @Override
     public int priority() {
         return 5;
@@ -46,16 +47,30 @@ public class GetSwingDispatcherThreadScheduler implements SchedulerResolver {
 
     @Override
     public Scheduler resolve(Object owner, MethodHandles.Lookup ownerClassLookup, MethodDefinition methodDef) {
-        // Use SwingDispatcherThreadScheduler for methods invoked from Swing UI action handlers
-        return SwingUtilities.isEventDispatchThread() ? swingDispatcherThreadScheduler : null;
+        if (!SwingUtilities.isEventDispatchThread()) {
+            return null;
+        }
+
+        Scheduler s = scheduler;
+        if (s == null) {
+            synchronized (this) {
+                s = scheduler;
+                if (s == null) {
+                    s = createScheduler();
+                    scheduler = s;
+                }
+            }
+        }
+        return s;
     }
+    
+    protected abstract Scheduler createScheduler();
     
     @Override
     public String toString() {
         return String.format(
             "%s[priority=%d, swingDispatcherThreadScheduler=%s]", 
-            getClass().getSimpleName(), priority(), swingDispatcherThreadScheduler
+            getClass().getSimpleName(), priority(), scheduler
         );
     }
-    
 }

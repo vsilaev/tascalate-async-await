@@ -24,7 +24,7 @@
  */
 package net.tascalate.async.resolver.swing;
 
-import java.util.EnumSet;
+import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletionStage;
@@ -48,13 +48,12 @@ import net.tascalate.async.scheduler.SchedulingOptimizationPolicy;
 public class SwingDispatcherScheduler extends AbstractScheduler {
 
     private static final Set<Characteristic> DEFAULT_CHARACTERISTICS =
-        EnumSet.of(Characteristic.CANCELLABLE);
+        Collections.emptySet();
 
     private final Predicate<Set<SchedulingHint>> optimizeScheduling;
-    private final boolean isCancellable;
 
     public SwingDispatcherScheduler() {
-        this(DEFAULT_CHARACTERISTICS, (Contextualizer)null, SchedulingOptimizationPolicy.NEVER);
+        this(DEFAULT_CHARACTERISTICS, (Contextualizer)null, SchedulingOptimizationPolicy.ALWAYS);
     }
 
     public SwingDispatcherScheduler(Predicate<Set<SchedulingHint>> optimizeScheduling) {
@@ -62,7 +61,7 @@ public class SwingDispatcherScheduler extends AbstractScheduler {
     }
 
     public SwingDispatcherScheduler(Set<Characteristic> characteristics) {
-        this(characteristics, (Contextualizer)null, SchedulingOptimizationPolicy.NEVER);
+        this(characteristics, (Contextualizer)null, SchedulingOptimizationPolicy.ALWAYS);
     }
 
     public SwingDispatcherScheduler(Set<Characteristic> characteristics, Predicate<Set<SchedulingHint>> optimizeScheduling) {
@@ -70,7 +69,7 @@ public class SwingDispatcherScheduler extends AbstractScheduler {
     }
 
     public SwingDispatcherScheduler(Contextualizer contextualizer) {
-        this(DEFAULT_CHARACTERISTICS, contextualizer, SchedulingOptimizationPolicy.NEVER);
+        this(DEFAULT_CHARACTERISTICS, contextualizer, SchedulingOptimizationPolicy.ALWAYS);
     }
 
     public SwingDispatcherScheduler(Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
@@ -78,18 +77,17 @@ public class SwingDispatcherScheduler extends AbstractScheduler {
     }
 
     public SwingDispatcherScheduler(Set<Characteristic> characteristics, Contextualizer contextualizer) {
-        this(characteristics, contextualizer, SchedulingOptimizationPolicy.NEVER);
+        this(characteristics, contextualizer, SchedulingOptimizationPolicy.ALWAYS);
     }
 
     public SwingDispatcherScheduler(Set<Characteristic> characteristics, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
         super(requireNonInterruptible(characteristics), contextualizer);
         this.optimizeScheduling = Objects.requireNonNull(optimizeScheduling, "optimizeScheduling");
-        this.isCancellable = hasCharacteristic(Characteristic.CANCELLABLE);
     }
     
     @Override
     public CompletionStage<?> schedule(Runnable command, Set<SchedulingHint> hints) {
-        if (!isCancellable && optimizeScheduling.test(hints) && SwingUtilities.isEventDispatchThread()) {
+        if (optimizeScheduling.test(hints) && SwingUtilities.isEventDispatchThread()) {
             try {
                 command.run();
                 return success();

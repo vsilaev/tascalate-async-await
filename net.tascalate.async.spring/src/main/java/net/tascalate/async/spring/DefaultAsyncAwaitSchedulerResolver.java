@@ -24,28 +24,18 @@
  */
 package net.tascalate.async.spring;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnNotWebApplication;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Component;
+import java.lang.annotation.Documented;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 
-import net.tascalate.async.Scheduler;
-import net.tascalate.async.spring.util.AbstractSmartLifecycle;
+import org.springframework.beans.factory.annotation.Qualifier;
 
-@Component
-@ConditionalOnProperty(name = "async-await.scheduler.install-default-scheduler", havingValue = "true", matchIfMissing = true)
-@ConditionalOnNotWebApplication
-class StandaloneApplicationLifecycle extends AbstractSmartLifecycle {
-    
-    private final Scheduler defaultAsyncAwaitScheduler;
+@Qualifier
+@Documented
+@Target({ElementType.FIELD, ElementType.METHOD, ElementType.PARAMETER, ElementType.TYPE})
+@Retention(RetentionPolicy.RUNTIME)
+public @interface DefaultAsyncAwaitSchedulerResolver {
 
-    StandaloneApplicationLifecycle(@DefaultAsyncAwaitScheduler Scheduler scheduler) {
-        defaultAsyncAwaitScheduler = scheduler;
-        // It's very tempting to install the scheduler right here
-    }
-
-    @Override
-    public void start() {
-        Scheduler.installDefaultScheduler(defaultAsyncAwaitScheduler);
-        super.start();
-    }
 }

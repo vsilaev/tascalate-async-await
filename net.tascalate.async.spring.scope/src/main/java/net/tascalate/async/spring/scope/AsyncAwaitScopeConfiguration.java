@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @ConditionalOnProperty(name = "async-await.async-call-scope.enable", havingValue = "true", matchIfMissing = true)
 @ConditionalOnClass(ProceedingJoinPoint.class)
-class AsyncCallScopeConfiguration {
+class AsyncAwaitScopeConfiguration {
     @Bean(name="<<async-await-acync-call-scope-configurer>>")
     static CustomScopeConfigurer customScopeConfigurer() {
         CustomScopeConfigurer configurer = new CustomScopeConfigurer();

@@ -25,7 +25,7 @@
 module net.tascalate.async.spring.scheduler {
     requires org.slf4j;
     
-    requires transitive net.tascalate.async.runtime;
+    requires transitive net.tascalate.async.spring;
     
     requires spring.beans;
     requires spring.context;
@@ -36,5 +36,9 @@ module net.tascalate.async.spring.scheduler {
     exports net.tascalate.async.spring.scheduler;
 
     provides net.tascalate.async.spi.SchedulerResolver 
-        with net.tascalate.async.spring.scheduler.VMDefaultSchedulerResolver;
+        with net.tascalate.async.spring.scheduler.VMDefaultSchedulerResolverLow;
+    
+    provides net.tascalate.async.spi.SchedulerResolver 
+        with net.tascalate.async.spring.scheduler.VMDefaultSchedulerResolverHigh;
+
 }

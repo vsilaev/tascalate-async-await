@@ -24,11 +24,13 @@
  */
 package net.tascalate.async.spring.webflux;
 
+import java.util.Set;
 import java.util.function.Function;
 
 import org.springframework.core.NamedThreadLocal;
 
 import net.tascalate.async.spi.ThreadVar;
+import net.tascalate.async.spring.AsyncAwaitContextItem;
 import net.tascalate.async.spring.ExecutorConditions;
 import reactor.util.context.Context;
 
@@ -37,12 +39,22 @@ abstract class WebFluxDataHolder {
     protected final ThreadLocal<WebFluxData> threadLocal = new NamedThreadLocal<>("WebFluxData");
     
     abstract WebFluxData current();
-    abstract Runnable contextualize(Runnable code);
-    abstract Runnable contextualize(Runnable code, boolean needScheduler, boolean needExchange, boolean needContext);
-    abstract <T, R> Function<T, R> contextualize(Function<T, R> code);
-    abstract <T, R> Function<T, R> contextualize(Function<T, R> code, boolean needScheduler, boolean needExchange, boolean needContext);
+    abstract Runnable contextualize(Runnable code, Set<AsyncAwaitContextItem> items);
+    abstract <T, R> Function<T, R> contextualize(Function<T, R> code, Set<AsyncAwaitContextItem> items);
     
-    static WebFluxData modified(WebFluxData current, boolean needScheduler, boolean needExchange, boolean needContext) {
+    static WebFluxData modified(WebFluxData current, Set<AsyncAwaitContextItem> items) {
+        if (current.isEmpty()) {
+            return null;
+        }
+
+        boolean needScheduler = items.contains(AsyncAwaitContextItem.SCHEDULER);
+        boolean needExchange  = items.contains(AsyncAwaitContextItem.REQUEST);
+        boolean needContext   = items.contains(AsyncAwaitContextItem.SECURITY_CONTEXT) || items.contains(AsyncAwaitContextItem.MISC_CONTEXT);
+        
+        if (!(needScheduler || needExchange || needContext)) {
+            return null;
+        }
+        
         return new WebFluxData(
             needContext   ? current.context() : Context.empty(),
             needExchange  ? current.serverWebExchange() : null,
@@ -57,7 +69,7 @@ abstract class WebFluxDataHolder {
     }
     
     final void restore(WebFluxData previous) {
-        if (null != previous) {
+        if (null != previous && !previous.isEmpty()) {
             threadLocal.set(previous);
         } else {
             threadLocal.remove();
@@ -70,86 +82,51 @@ abstract class WebFluxDataHolder {
         WebFluxData current() {
             return threadLocal.get();
         }
-
+        
         @Override
-        Runnable contextualize(Runnable code) {
+        Runnable contextualize(Runnable code, Set<AsyncAwaitContextItem> items) {
             WebFluxData current = threadLocal.get();
             if (null == current) {
                 return code;
-            } 
+            }
+
+            WebFluxData modified = modified(current, items);
+            
+            if (null == modified) {
+                return code;
+            }
             
             return () -> {
-                WebFluxData previous = update(current);
+                WebFluxData previous = update(modified);
                 try {
                     code.run();
                 } finally {
                     restore(previous);
-                }
-            };   
+                }                
+            };
         }
 
-
         @Override
-        <T, R> Function<T, R> contextualize(Function<T, R> code) {
+        <T, R> Function<T, R> contextualize(Function<T, R> code, Set<AsyncAwaitContextItem> items) {
             WebFluxData current = threadLocal.get();
             if (null == current) {
                 return code;
-            } 
+            }
+
+            WebFluxData modified = modified(current, items);
+            
+            if (null == modified) {
+                return code;
+            }
             
             return param -> {
-                WebFluxData previous = update(current);
+                WebFluxData previous = update(modified);
                 try {
                     return code.apply(param);
                 } finally {
                     restore(previous);
-                }
-            };   
-        }
-        
-        @Override
-        Runnable contextualize(Runnable code, boolean needScheduler, boolean needExchange, boolean needContext) {
-            if (!(needScheduler || needExchange || needContext)) {
-                // Nothing required
-                return code;
-            } else {
-                WebFluxData current = threadLocal.get();
-                if (null == current) {
-                    return code;
-                }
-
-                WebFluxData modified = modified(current, needScheduler, needExchange, needContext);
-                return () -> {
-                    WebFluxData previous = update(modified);
-                    try {
-                        code.run();
-                    } finally {
-                        restore(previous);
-                    }                
-                };
-            }
-        }
-
-        @Override
-        <T, R> Function<T, R> contextualize(Function<T, R> code, boolean needScheduler, boolean needExchange, boolean needContext) {
-            if (!(needScheduler || needExchange || needContext)) {
-                // Nothing required
-                return code;
-            } else {
-                WebFluxData current = threadLocal.get();
-                if (null == current) {
-                    return code;
-                }
-
-                WebFluxData modified = modified(current, needScheduler, needExchange, needContext);
-                return param -> {
-                    WebFluxData previous = update(modified);
-                    try {
-                        return code.apply(param);
-                    } finally {
-                        restore(previous);
-                    }                
-                };
-            }
+                }                
+            };
         }
     }
     
@@ -173,57 +150,35 @@ abstract class WebFluxDataHolder {
         }
 
         @Override
-        Runnable contextualize(Runnable code) {
+        Runnable contextualize(Runnable code, Set<AsyncAwaitContextItem> items) {
             WebFluxData current = current();
             if (null == current) {
                 return code;
-            } 
-            
-            return () -> threadVar.runWith(current, code);   
-        }
-
-        @Override
-        Runnable contextualize(Runnable code, boolean needScheduler, boolean needExchange, boolean needContext) {
-            if (!(needScheduler || needExchange || needContext)) {
-                // Nothing required
-                // For ScopedValue should be bound to EMPTY ???
-                return code;
-            } else {
-                WebFluxData current = current();
-                if (null == current) {
-                    return code;
-                }
-
-                WebFluxData modified = modified(current, needScheduler, needExchange, needContext);
-                return () -> threadVar.runWith(modified, code);
             }
+
+            WebFluxData modified = modified(current, items);
+            
+            if (null == modified) {
+                return code;
+            }
+            
+            return () -> threadVar.runWith(modified, code);
         }
 
         @Override
-        <T, R> Function<T, R> contextualize(Function<T, R> code) {
+        <T, R> Function<T, R> contextualize(Function<T, R> code, Set<AsyncAwaitContextItem> items) {
             WebFluxData current = current();
             if (null == current) {
                 return code;
-            } 
-            
-            return param -> threadVar.supplyWith(current, () -> code.apply(param));   
-        }
-
-        @Override
-        <T, R> Function<T, R> contextualize(Function<T, R> code, boolean needScheduler, boolean needExchange, boolean needContext) {
-            if (!(needScheduler || needExchange || needContext)) {
-                // Nothing required
-                // For ScopedValue should be bound to EMPTY ???
-                return code;
-            } else {
-                WebFluxData current = current();
-                if (null == current) {
-                    return code;
-                }
-
-                WebFluxData modified = modified(current, needScheduler, needExchange, needContext);
-                return param -> threadVar.supplyWith(modified, () -> code.apply(param));
             }
+
+            WebFluxData modified = modified(current, items);
+            
+            if (null == modified) {
+                return code;
+            }
+            
+            return param -> threadVar.supplyWith(modified, () -> code.apply(param));
         }
     }
     

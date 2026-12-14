@@ -24,39 +24,50 @@
  */
 package net.tascalate.async.spring.webflux;
 
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Optional;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.core.Ordered;
+import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 
 import net.tascalate.async.Scheduler;
+import net.tascalate.async.spi.SchedulerResolver;
+import net.tascalate.async.spring.DefaultAsyncAwaitScheduler;
+import net.tascalate.async.spring.DefaultAsyncAwaitSchedulerResolver;
 import reactor.core.publisher.Mono;
 
+@Component("<<async-await-flux-web-filter>>")
+@ConditionalOnWebApplication(type = Type.REACTIVE)
 class AsyncAwaitWebFilter implements WebFilter, 
                                      Ordered {
     
     private final Scheduler scheduler;
     
-    AsyncAwaitWebFilter(Scheduler scheduler) {
-        this.scheduler = scheduler;
+    AsyncAwaitWebFilter(@DefaultAsyncAwaitScheduler Scheduler scheduler,
+                        @DefaultAsyncAwaitSchedulerResolver Optional<SchedulerResolver> schedulerResolverRef) {
+        if (schedulerResolverRef.isPresent()) {
+            this.scheduler = null;
+        } else {
+            this.scheduler = scheduler;
+        }
     }
     
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
-        AtomicReference<WebFluxData> previous = new AtomicReference<>();
-        return Mono.deferContextual(ctx -> {
-           return chain.filter(exchange)
-                       .doOnSubscribe(subscription -> {
-                           WebFluxData data = new WebFluxData(ctx, exchange, scheduler);
-                           previous.set(WebFluxData.update(data));
-                       })
-                       .doFinally(signal -> {
-                           WebFluxData.restore(previous.get());
-                       });
-
-        });
+        return Mono.deferContextual(ctx -> Mono.using(
+                                               () -> {
+                                                   WebFluxData modifiedData = new WebFluxData(ctx, exchange, scheduler);
+                                                   WebFluxData previousData = WebFluxData.update(modifiedData);
+                                                   return new CapturedState(modifiedData, previousData);
+                                               },
+                                               state -> chain.filter(exchange),
+                                               CapturedState::cleanup
+            )
+        );
     }
 
 
@@ -65,4 +76,29 @@ class AsyncAwaitWebFilter implements WebFilter,
         return Ordered.LOWEST_PRECEDENCE - 1000;
     }
 
+    
+    static final class CapturedState {
+        // final fields are safely published to the cleanup thread due to 
+        // Reactive Streams happens-before guarantees between 
+        // subscription and terminal signals.
+        private final Thread subscriptionThread;
+        private final WebFluxData previousData;
+        private final WebFluxData modifiedData;
+        
+        CapturedState(WebFluxData modifiedData, WebFluxData previousData) {
+            subscriptionThread = Thread.currentThread();
+            this.modifiedData = modifiedData;
+            this.previousData = previousData;
+        }
+        
+        void cleanup() {
+            Thread cleanupThread = Thread.currentThread();
+            if (cleanupThread == subscriptionThread) {
+                WebFluxData.restore(previousData);
+            } else {
+                // We can't clean threadLocal so at least don't keep references
+                modifiedData.destroy();
+            }
+        }
+    }
 }

@@ -26,11 +26,13 @@ package net.tascalate.async.spring.webflux;
 
 import java.util.EnumSet;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.springframework.web.server.ServerWebExchange;
 
 import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.spring.AsyncAwaitContextItem;
+import net.tascalate.async.spring.scope.AsyncExecutionScope;
 import reactor.util.context.ContextView;
 
 public final class AsyncAwaitContext {
@@ -43,7 +45,32 @@ public final class AsyncAwaitContext {
     }
     
     public static Contextualizer propagate(Set<AsyncAwaitContextItem> items) {
-        return AsyncAwaitContextualizer.propagate(items);
+        if (null == items || items.isEmpty()) {
+            return Contextualizer.NOP;
+        }
+        return new Contextualizer() {
+            @Override
+            public Runnable contextualize(Runnable rawCode) {
+                Runnable code;
+                if (items.contains(AsyncAwaitContextItem.ASYNC_SCOPE)) {
+                    code = AsyncExecutionScope.instance().contextualize(rawCode);
+                } else {
+                    code = rawCode;
+                }
+                return WebFluxData.contextualize(code, items);
+            }
+            
+            @Override
+            public <T, R> Function<T, R> contextualize(Function<T, R> rawCode) {
+                Function<T, R> code;
+                if (items.contains(AsyncAwaitContextItem.ASYNC_SCOPE)) {
+                    code = AsyncExecutionScope.instance().contextualize(rawCode);
+                } else {
+                    code = rawCode;
+                }
+                return WebFluxData.contextualize(code, items);
+            }
+        };
     }
     
     public static ServerWebExchange currentServerWebExchange() {

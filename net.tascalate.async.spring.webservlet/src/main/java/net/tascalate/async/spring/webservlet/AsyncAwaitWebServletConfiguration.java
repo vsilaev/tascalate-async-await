@@ -30,6 +30,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.spring.DefaultAsyncAwaitContextualizer;
 
 @Configuration
@@ -39,7 +40,7 @@ class AsyncAwaitWebServletConfiguration {
     @DefaultAsyncAwaitContextualizer
     @Bean(name = "<<default-async-await-contextualizer>>")
     @ConditionalOnMissingBean(annotation = DefaultAsyncAwaitContextualizer.class)
-    AsyncAwaitContextualizer asyncAwaitContextualizer() {
-        return new AsyncAwaitContextualizer();
+    Contextualizer asyncAwaitContextualizer() {
+        return AsyncAwaitContext.propagateAll();
     }
 }

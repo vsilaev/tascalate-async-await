@@ -1,5 +1,5 @@
 /**
- * Copyright 2015-2025 Valery Silaev (http://vsilaev.com)
+ * Copyright 2015-2026 Valery Silaev (http://vsilaev.com)
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
@@ -24,28 +24,44 @@
  */
 package net.tascalate.async.spring.scheduler;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.context.ApplicationContext;
-import org.springframework.context.ApplicationListener;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.event.ContextRefreshedEvent;
+import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 
-import net.tascalate.async.spi.PerMethodSchedulerResolver;
+import net.tascalate.async.spi.SchedulerResolver;
 
-@Configuration
-class AsyncOnConfiguration {
-    
-    @DefaultAsyncOnSchedulerResolver
-    @Bean(name = "<<async-on-scheduler-resolver>>")
-    @ConditionalOnMissingBean(annotation = DefaultAsyncOnSchedulerResolver.class)
-    PerMethodSchedulerResolver<?, ?> perMethodSchedulerResolver(ApplicationContext ctx) {
-        return new AsyncOnSchedulerResolver(ctx);
-    }
-    
-    @Bean(name = "<<async-on-scheduler-resolver-installer>>")
-    ApplicationListener<ContextRefreshedEvent> onContextRefreshed(@DefaultAsyncOnSchedulerResolver PerMethodSchedulerResolver<?, ?> schedulerResolver) {
-        return $ -> VMDefaultSchedulerResolver.install(schedulerResolver);
+final class SchedulerResolverInstaller implements SmartInitializingSingleton, DisposableBean {
+
+    private final SchedulerResolver resolverHi;
+    private final SchedulerResolver resolverLo;
+
+    private volatile Runnable uninstall1;
+    private volatile Runnable uninstall2;
+
+    SchedulerResolverInstaller(SchedulerResolver resolverHi, SchedulerResolver resolverLo) { 
+        this.resolverHi = resolverHi;
+        this.resolverLo = resolverLo;
     }
 
+    @Override 
+    public void afterSingletonsInstantiated() {
+        uninstall1 = VMDefaultSchedulerResolverHigh.install(resolverHi);
+        uninstall2 = VMDefaultSchedulerResolverLow.install(resolverLo);
+    }
+
+    @Override 
+    public void destroy() {
+        try {
+            Runnable u = uninstall1;
+            if (null != u) { 
+                uninstall1 = null; 
+                u.run(); 
+            }
+        } finally {
+            Runnable u = uninstall2;
+            if (null != u) { 
+                uninstall2 = null; 
+                u.run(); 
+            }
+        }
+    }
 }

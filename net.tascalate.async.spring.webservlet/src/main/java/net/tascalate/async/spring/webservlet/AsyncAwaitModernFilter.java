@@ -33,6 +33,7 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.core.Ordered;
@@ -41,11 +42,12 @@ import org.springframework.stereotype.Component;
 import net.tascalate.async.Scheduler;
 import net.tascalate.async.resolver.scoped.SchedulerScope;
 import net.tascalate.async.spring.DefaultAsyncAwaitScheduler;
-
+import net.tascalate.async.spring.DefaultAsyncAwaitSchedulerResolver;
 
 @Component("<<async-await-servlet-web-filter>>")
 @ConditionalOnWebApplication(type = Type.SERVLET)
 @ConditionalOnClass(Filter.class)
+@ConditionalOnMissingBean(annotation = DefaultAsyncAwaitSchedulerResolver.class)
 class AsyncAwaitModernFilter implements Filter, Ordered {
     
     private final Scheduler scheduler;
@@ -66,13 +68,10 @@ class AsyncAwaitModernFilter implements Filter, Ordered {
                 chain.doFilter(request, response);
                 return null;
             });
-        } catch (IOException | ServletException ex) {
-            throw ex;
-        } catch (RuntimeException | Error ex) {
+        } catch (IOException | ServletException | RuntimeException | Error ex) {
             throw ex;
         } catch (Exception ex) {
             throw new ServletException(ex);
         }
     }
-
 }

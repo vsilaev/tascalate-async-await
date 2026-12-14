@@ -76,17 +76,17 @@ public abstract class PerMethodSchedulerResolver<C, M> implements SchedulerResol
     }
 
     private final Cache<Class<?>, PerClassAttributes<C, M>> perClassAttributes = new Cache<>(ReferenceType.WEAK, ReferenceType.SOFT);
-    
+
     protected final ClassLookup<C> lookupByClass;
     protected final MethodLookup<M> lookupByMethod;
-    
+
     protected PerMethodSchedulerResolver(ClassLookup<C> lookupByClass, MethodLookup<M> lookupByMethod) {
         this.lookupByClass = lookupByClass;
         this.lookupByMethod = lookupByMethod;
     }
-    
+
     abstract protected Scheduler createClassScheduler(C attributes, Object owner, MethodHandles.Lookup ownerClassLookup);
-    
+
     abstract protected Scheduler createMethodScheduler(M attributes, Object owner, MethodHandles.Lookup ownerClassLookup, MethodDefinition methodDef);
 
     @Override
@@ -114,7 +114,7 @@ public abstract class PerMethodSchedulerResolver<C, M> implements SchedulerResol
             return createMethodScheduler(pair.methodAttributes, owner, ownerClassLookup, methodDef);
         }
     }
-    
+
     protected Pair<C, M> findAttributes(MethodHandles.Lookup ownerClassLookup, Class<?> targetClass, MethodDefinition methodDef) {
         PerClassAttributes<C, M> perClass = perClassAttributes.get(targetClass, cls -> {
             C classAttributes = findClassAttributes(ownerClassLookup, cls, new HashSet<>());
@@ -125,7 +125,7 @@ public abstract class PerMethodSchedulerResolver<C, M> implements SchedulerResol
             perClass.methodAttributes.get(methodDef, md -> findMethodAttributes(ownerClassLookup, targetClass, md, new HashSet<>()))
         );
     }
-    
+
     protected C findClassAttributes(MethodHandles.Lookup ownerClassLookup, Class<?> targetClass, Set<Class<?>> visitedClasses) {
         C classAttributes = lookupByClass.resolve(ownerClassLookup, targetClass);
         if (null != classAttributes) {

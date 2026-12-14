@@ -30,9 +30,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import net.tascalate.async.Scheduler;
+import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.spring.DefaultAsyncAwaitContextualizer;
-import net.tascalate.async.spring.DefaultAsyncAwaitScheduler;
 
 @Configuration
 @ConditionalOnWebApplication(type = Type.REACTIVE)
@@ -41,13 +40,7 @@ class AsyncAwaitWebFluxConfiguration {
     @DefaultAsyncAwaitContextualizer
     @Bean(name = "<<default-async-await-contextualizer>>")
     @ConditionalOnMissingBean(annotation = DefaultAsyncAwaitContextualizer.class)
-    AsyncAwaitContextualizer asyncAwaitContextualizer() {
-        return new AsyncAwaitContextualizer();
-    }
-    
-    @Bean(name = "<<async-await-flux-web-filter>>")
-    @ConditionalOnWebApplication(type = Type.REACTIVE)
-    AsyncAwaitWebFilter asyncAwaitWebFilter(@DefaultAsyncAwaitScheduler Scheduler scheduler) {
-        return new AsyncAwaitWebFilter(scheduler);
+    Contextualizer asyncAwaitContextualizer() {
+        return AsyncAwaitContext.propagateAll();
     }
 }

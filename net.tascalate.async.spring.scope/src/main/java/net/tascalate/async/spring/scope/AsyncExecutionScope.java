@@ -42,9 +42,10 @@ import org.springframework.beans.factory.ObjectFactory;
 import org.springframework.beans.factory.config.Scope;
 
 import net.tascalate.async.core.InternalCallContext;
+import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.spi.ThreadVar;
 
-public class AsyncExecutionScope implements Scope {
+public class AsyncExecutionScope implements Scope, Contextualizer {
     
     static class ScopedObject {
         private Object instance;

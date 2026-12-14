@@ -24,7 +24,6 @@
  */
 package net.tascalate.async.reactor;
 
-import net.tascalate.async.AsyncLambda;
 import net.tascalate.async.__AsyncLambda;
 import net.tascalate.async.AsyncLambda.Call;
 import net.tascalate.async.AsyncLambda.F0;
@@ -75,32 +74,32 @@ public final class __ReactorMethods {
         return call.apply(__AsyncLambda.asyncLambdaCall(method), p1, p2, p3, p4, p5);
     }
     
-    public static <T, F extends Mono<T>> F0<F> __mono0(AsyncLambda l, F1<Call, ? extends F> call, 
+    public static <T, F extends Mono<T>> F0<F> __mono0(ReactorMethods l, F1<Call, ? extends F> call, 
                                                        AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall0(call, owner);
     }
 
-    public static <P1, T, F extends Mono<T>> F1<P1, F> __mono1(AsyncLambda l, F2<Call, ? super P1, ? extends F> call, 
+    public static <P1, T, F extends Mono<T>> F1<P1, F> __mono1(ReactorMethods l, F2<Call, ? super P1, ? extends F> call, 
                                                               AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall1(call, owner);
     }
 
-    public static <P1, P2, T, F extends Mono<T>> F2<P1, P2, F> __mono2(AsyncLambda l, F3<Call, ? super P1, ? super P2, ? extends F> call, 
+    public static <P1, P2, T, F extends Mono<T>> F2<P1, P2, F> __mono2(ReactorMethods l, F3<Call, ? super P1, ? super P2, ? extends F> call, 
                                                                        AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall2(call, owner);
     }
 
-    public static <P1, P2, P3, T, F extends Mono<T>> F3<P1, P2, P3, F> __mono3(AsyncLambda l, F4<Call, ? super P1, ? super P2, ? super P3, ? extends F> call, 
+    public static <P1, P2, P3, T, F extends Mono<T>> F3<P1, P2, P3, F> __mono3(ReactorMethods l, F4<Call, ? super P1, ? super P2, ? super P3, ? extends F> call, 
                                                                                AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall3(call, owner);
     }
 
-    public static <P1, P2, P3, P4, T, F extends Mono<T>> F4<P1, P2, P3, P4, F> __mono4(AsyncLambda l, F5<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? extends F> call, 
+    public static <P1, P2, P3, P4, T, F extends Mono<T>> F4<P1, P2, P3, P4, F> __mono4(ReactorMethods l, F5<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? extends F> call, 
                                                                                        AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall4(call, owner);
     }
 
-    public static <P1, P2, P3, P4, P5, T, F extends Mono<T>> F5<P1, P2, P3, P4, P5, F> __mono5(AsyncLambda l, F6<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? super P5, ? extends F> call,
+    public static <P1, P2, P3, P4, P5, T, F extends Mono<T>> F5<P1, P2, P3, P4, P5, F> __mono5(ReactorMethods l, F6<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? super P5, ? extends F> call,
                                                                                                AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall5(call, owner);
     }
@@ -134,32 +133,32 @@ public final class __ReactorMethods {
         return call.apply(__AsyncLambda.asyncLambdaCall(method), p1, p2, p3, p4, p5);
     }
     
-    public static <T, F extends Flux<T>> F0<F> __flux0(AsyncLambda l, F1<Call, ? extends F> call, 
-                                                            AbstractAsyncMethod owner) {
+    public static <T, F extends Flux<T>> F0<F> __flux0(ReactorMethods l, F1<Call, ? extends F> call, 
+                                                       AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall0(call, owner);
     }
 
-    public static <P1, T, F extends Flux<T>> F1<P1, F> __flux1(AsyncLambda l, F2<Call, ? super P1, ? extends F> call, 
+    public static <P1, T, F extends Flux<T>> F1<P1, F> __flux1(ReactorMethods l, F2<Call, ? super P1, ? extends F> call, 
                                                                AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall1(call, owner);
     }
 
-    public static <P1, P2, T, F extends Flux<T>> F2<P1, P2, F> __flux2(AsyncLambda l, F3<Call, ? super P1, ? super P2, ? extends F> call, 
+    public static <P1, P2, T, F extends Flux<T>> F2<P1, P2, F> __flux2(ReactorMethods l, F3<Call, ? super P1, ? super P2, ? extends F> call, 
                                                                        AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall2(call, owner);
     }
 
-    public static <P1, P2, P3, T, F extends Flux<T>> F3<P1, P2, P3, F> __flux3(AsyncLambda l, F4<Call, ? super P1, ? super P2, ? super P3, ? extends F> call, 
+    public static <P1, P2, P3, T, F extends Flux<T>> F3<P1, P2, P3, F> __flux3(ReactorMethods l, F4<Call, ? super P1, ? super P2, ? super P3, ? extends F> call, 
                                                                                AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall3(call, owner);
     }
 
-    public static <P1, P2, P3, P4, T, F extends Flux<T>> F4<P1, P2, P3, P4, F> __flux4(AsyncLambda l, F5<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? extends F> call, 
+    public static <P1, P2, P3, P4, T, F extends Flux<T>> F4<P1, P2, P3, P4, F> __flux4(ReactorMethods l, F5<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? extends F> call, 
                                                                                        AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall4(call, owner);
     }
 
-    public static <P1, P2, P3, P4, P5, T, F extends Flux<T>> F5<P1, P2, P3, P4, P5, F> __flux5(AsyncLambda l, F6<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? super P5, ? extends F> call,
+    public static <P1, P2, P3, P4, P5, T, F extends Flux<T>> F5<P1, P2, P3, P4, P5, F> __flux5(ReactorMethods l, F6<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? super P5, ? extends F> call,
                                                                                                AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall5(call, owner);
     }

@@ -28,7 +28,6 @@ import io.smallrye.mutiny.Context;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 
-import net.tascalate.async.AsyncLambda;
 import net.tascalate.async.AsyncLambda.Call;
 import net.tascalate.async.AsyncLambda.F0;
 import net.tascalate.async.AsyncLambda.F1;
@@ -78,32 +77,32 @@ public final class __MutinyMethods {
         return call.apply(__AsyncLambda.asyncLambdaCall(method), p1, p2, p3, p4, p5);
     }
 
-    public static <T, F extends Uni<T>> F0<F> __uni0(AsyncLambda l, F1<Call, ? extends F> call, 
+    public static <T, F extends Uni<T>> F0<F> __uni0(MutinyMethods l, F1<Call, ? extends F> call, 
                                                      AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall0(call, owner);
     }
 
-    public static <P1, T, F extends Uni<T>> F1<P1, F> __uni1(AsyncLambda l, F2<Call, ? super P1, ? extends F> call, 
+    public static <P1, T, F extends Uni<T>> F1<P1, F> __uni1(MutinyMethods l, F2<Call, ? super P1, ? extends F> call, 
                                                              AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall1(call, owner);
     }
 
-    public static <P1, P2, T, F extends Uni<T>> F2<P1, P2, F> __uni2(AsyncLambda l, F3<Call, ? super P1, ? super P2, ? extends F> call, 
+    public static <P1, P2, T, F extends Uni<T>> F2<P1, P2, F> __uni2(MutinyMethods l, F3<Call, ? super P1, ? super P2, ? extends F> call, 
                                                                      AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall2(call, owner);
     }
 
-    public static <P1, P2, P3, T, F extends Uni<T>> F3<P1, P2, P3, F> __uni3(AsyncLambda l, F4<Call, ? super P1, ? super P2, ? super P3, ? extends F> call, 
+    public static <P1, P2, P3, T, F extends Uni<T>> F3<P1, P2, P3, F> __uni3(MutinyMethods l, F4<Call, ? super P1, ? super P2, ? super P3, ? extends F> call, 
                                                                              AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall3(call, owner);
     }
 
-    public static <P1, P2, P3, P4, T, F extends Uni<T>> F4<P1, P2, P3, P4, F> __uni4(AsyncLambda l, F5<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? extends F> call, 
+    public static <P1, P2, P3, P4, T, F extends Uni<T>> F4<P1, P2, P3, P4, F> __uni4(MutinyMethods l, F5<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? extends F> call, 
                                                                                      AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall4(call, owner);
     }
 
-    public static <P1, P2, P3, P4, P5, T, F extends Uni<T>> F5<P1, P2, P3, P4, P5, F> __uni5(AsyncLambda l, F6<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? super P5, ? extends F> call,
+    public static <P1, P2, P3, P4, P5, T, F extends Uni<T>> F5<P1, P2, P3, P4, P5, F> __uni5(MutinyMethods l, F6<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? super P5, ? extends F> call,
                                                                                              AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall5(call, owner);
     }    
@@ -137,32 +136,32 @@ public final class __MutinyMethods {
         return call.apply(__AsyncLambda.asyncLambdaCall(method), p1, p2, p3, p4, p5);
     }
     
-    public static <T, F extends Multi<T>> F0<F> __multi0(AsyncLambda l, F1<Call, ? extends F> call, 
-            AbstractAsyncMethod owner) {
+    public static <T, F extends Multi<T>> F0<F> __multi0(MutinyMethods l, F1<Call, ? extends F> call, 
+                                                         AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall0(call, owner);
     }
 
-    public static <P1, T, F extends Multi<T>> F1<P1, F> __multi1(AsyncLambda l, F2<Call, ? super P1, ? extends F> call, 
+    public static <P1, T, F extends Multi<T>> F1<P1, F> __multi1(MutinyMethods l, F2<Call, ? super P1, ? extends F> call, 
                                                                  AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall1(call, owner);
     }
 
-    public static <P1, P2, T, F extends Multi<T>> F2<P1, P2, F> __multi2(AsyncLambda l, F3<Call, ? super P1, ? super P2, ? extends F> call, 
+    public static <P1, P2, T, F extends Multi<T>> F2<P1, P2, F> __multi2(MutinyMethods l, F3<Call, ? super P1, ? super P2, ? extends F> call, 
                                                                          AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall2(call, owner);
     }
 
-    public static <P1, P2, P3, T, F extends Multi<T>> F3<P1, P2, P3, F> __multi3(AsyncLambda l, F4<Call, ? super P1, ? super P2, ? super P3, ? extends F> call, 
+    public static <P1, P2, P3, T, F extends Multi<T>> F3<P1, P2, P3, F> __multi3(MutinyMethods l, F4<Call, ? super P1, ? super P2, ? super P3, ? extends F> call, 
                                                                                  AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall3(call, owner);
     }
 
-    public static <P1, P2, P3, P4, T, F extends Multi<T>> F4<P1, P2, P3, P4, F> __multi4(AsyncLambda l, F5<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? extends F> call, 
+    public static <P1, P2, P3, P4, T, F extends Multi<T>> F4<P1, P2, P3, P4, F> __multi4(MutinyMethods l, F5<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? extends F> call, 
                                                                                          AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall4(call, owner);
     }
 
-    public static <P1, P2, P3, P4, P5, T, F extends Multi<T>> F5<P1, P2, P3, P4, P5, F> __multi5(AsyncLambda l, F6<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? super P5, ? extends F> call,
+    public static <P1, P2, P3, P4, P5, T, F extends Multi<T>> F5<P1, P2, P3, P4, P5, F> __multi5(MutinyMethods l, F6<Call, ? super P1, ? super P2, ? super P3, ? super P4, ? super P5, ? extends F> call,
                                                                                                  AbstractAsyncMethod owner) {
         return __AsyncLambda.bindCall5(call, owner);
     }

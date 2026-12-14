@@ -481,7 +481,25 @@ abstract public class AbstractAsyncMethodTransformer {
         }
         
         if (AsyncAwaitClassState.isAsyncLambda(originalAsyncMethod)) {
-            result.visitVarInsn(ALOAD, isStatic ? 0 : 1);
+            int callParamVarIdx = -1;
+            int currentVarIdx = thisArgShift;
+            
+            // Find the first parameter of type AsyncLambda.Call
+            for (int i = 0; i < originalArity; i++) {
+                if (AsyncAwaitClassState.ASYNC_LAMBDA_CALL_TYPE.equals(originalArgTypes[i])) {
+                    callParamVarIdx = currentVarIdx;
+                    break;
+                }
+                currentVarIdx += originalArgTypes[i].getSize();
+            }
+            
+            if (callParamVarIdx >= 0) {
+                result.visitVarInsn(ALOAD, callParamVarIdx);
+            } else {
+                throw new IllegalStateException("Unnable to find index of " + AsyncAwaitClassState.ASYNC_LAMBDA_CALL_TYPE + " parameter");
+                // Fallback if somehow not found (shouldn't happen for valid async lambdas)
+                // result.visitInsn(ACONST_NULL);
+            }
         } else {
             result.visitInsn(ACONST_NULL);
         }

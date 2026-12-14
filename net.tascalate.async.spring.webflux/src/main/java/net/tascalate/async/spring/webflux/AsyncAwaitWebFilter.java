@@ -66,8 +66,7 @@ class AsyncAwaitWebFilter implements WebFilter,
                                                },
                                                state -> chain.filter(exchange),
                                                CapturedState::cleanup
-            )
-        );
+                                           ));
     }
 
 

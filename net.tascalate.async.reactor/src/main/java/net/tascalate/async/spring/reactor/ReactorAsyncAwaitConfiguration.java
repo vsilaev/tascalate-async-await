@@ -45,7 +45,7 @@ class ReactorAsyncAwaitConfiguration {
     @Bean(name = "<<async-await-reactive-types-registar>>")
     SmartLifecycle asyncAwaitReactiveTypesRegistar(Optional<ReactiveAdapterRegistry> reactiveAdapterRegistry) {
         ReactiveAdapterRegistry actualReactiveAdapterRegistry =
-            reactiveAdapterRegistry.orElseGet(() ->ReactiveAdapterRegistry.getSharedInstance());
+            reactiveAdapterRegistry.orElseGet(() -> ReactiveAdapterRegistry.getSharedInstance());
 
         return new SmartLifecycle() {
             protected volatile boolean running = false;

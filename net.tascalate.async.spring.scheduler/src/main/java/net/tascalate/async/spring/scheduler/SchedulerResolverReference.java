@@ -32,7 +32,7 @@ import net.tascalate.async.Scheduler;
 import net.tascalate.async.spi.MethodDefinition;
 import net.tascalate.async.spi.SchedulerResolver;
 
-class SchedulerResolverReference implements SchedulerResolver {
+final class SchedulerResolverReference implements SchedulerResolver {
     
     static final class Link {
         final SchedulerResolver resolver;

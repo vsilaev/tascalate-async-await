@@ -297,24 +297,6 @@ public class AsyncExecutionScope implements Scope, Contextualizer {
         return callWithScope(previous, newFrame, call);
     }
     
-    public Runnable contextualize(Runnable code) {
-        Frame frame = threadVar.value();
-        if (null == frame) {
-            return code;
-        } else {
-            return () -> threadVar.runWith(frame, code);
-        }
-    }
-    
-    public <T, R> Function<T, R> contextualize(Function<T, R> code) {
-        Frame frame = threadVar.value();
-        if (null == frame) {
-            return code;
-        } else {
-            return param -> threadVar.supplyWith(frame, () -> code.apply(param));
-        }
-    }
-    
     private <T> T callWithScope(Frame previousFrame, Frame newFrame, ThrowableFunction<Frame, T> call) throws Throwable {
         return threadVar.callWith(previousFrame, newFrame, () -> {
             try {
@@ -325,6 +307,26 @@ public class AsyncExecutionScope implements Scope, Contextualizer {
                 throw new UndeclaredThrowableException(ex);
             }
         });
+    }
+    
+    @Override
+    public Runnable contextualize(Runnable code) {
+        Frame frame = threadVar.value();
+        if (null == frame) {
+            return code;
+        } else {
+            return () -> threadVar.runWith(frame, code);
+        }
+    }
+    
+    @Override
+    public <T, R> Function<T, R> contextualize(Function<T, R> code) {
+        Frame frame = threadVar.value();
+        if (null == frame) {
+            return code;
+        } else {
+            return param -> threadVar.supplyWith(frame, () -> code.apply(param));
+        }
     }
 
     public static AsyncExecutionScope instance() {

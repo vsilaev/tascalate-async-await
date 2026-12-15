@@ -30,12 +30,12 @@ import net.tascalate.async.Scheduler;
 import net.tascalate.async.spi.MethodDefinition;
 import net.tascalate.async.spi.SchedulerResolver;
 
-public class AbstractScopedScheduler implements SchedulerResolver {
+public class AbstractScopedSchedulerResolver implements SchedulerResolver {
 
     private final SchedulerScope scope;
     private final int priority;
     
-    protected AbstractScopedScheduler(SchedulerScope scope, int priority) {
+    protected AbstractScopedSchedulerResolver(SchedulerScope scope, int priority) {
         this.scope    = scope;
         this.priority = priority;
     }

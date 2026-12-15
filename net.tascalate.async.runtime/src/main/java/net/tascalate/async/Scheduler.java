@@ -97,6 +97,24 @@ public interface Scheduler {
         return deferredAction;
     }
     
+    default Scheduler withContextualizer(Contextualizer altContextualizer) {
+        Objects.requireNonNull(altContextualizer, "altContextualizer");
+        
+        return new Delegate(this) {
+
+            @Override
+            public Runnable contextualize(Runnable resumeContinuation) {
+                return altContextualizer.contextualize(resumeContinuation);
+            }
+
+            @Override
+            public <T, R> Function<T, R> contextualize(Function<T, R> deferredAction) {
+                return altContextualizer.contextualize(deferredAction);
+            }
+            
+        };
+    }
+    
     abstract public CompletionStage<?> schedule(Runnable runnable, Set<SchedulingHint> hints);
 
     public static void installDefaultScheduler(Scheduler scheduler) {
@@ -129,5 +147,49 @@ public interface Scheduler {
     
     public static Scheduler interruptible(ExecutorService executor, Contextualizer contextualizer, Predicate<Set<SchedulingHint>> optimizeScheduling) {
         return new InterruptibleScheduler(executor, contextualizer, optimizeScheduling);
+    }
+    
+    public static class Delegate implements Scheduler {
+
+        private final Scheduler delegate;
+        
+        protected Delegate(Scheduler delegate) {
+            this.delegate = Objects.requireNonNull(delegate, "delegate");
+        }
+        
+        @Override
+        public Set<Characteristic> characteristics() {
+            return delegate.characteristics();
+        }
+
+        @Override
+        public boolean hasCharacteristic(Characteristic c) {
+            return delegate.hasCharacteristic(c);
+        }
+
+        @Override
+        public Runnable contextualize(Runnable resumeContinuation) {
+            return delegate.contextualize(resumeContinuation);
+        }
+
+        @Override
+        public <T, R> Function<T, R> contextualize(Function<T, R> deferredAction) {
+            return delegate.contextualize(deferredAction);
+        }
+        
+        @Override
+        public Scheduler withContextualizer(Contextualizer altContextualizer) {
+            return delegate.withContextualizer(altContextualizer);
+        }
+
+        @Override
+        public CompletionStage<?> schedule(Runnable runnable, Set<SchedulingHint> hints) {
+            return delegate.schedule(runnable, hints);
+        }
+        
+        @Override
+        public String toString() {
+            return "<scheduler-delegate-of[" + delegate.toString() + "]>";
+        }
     }
 }

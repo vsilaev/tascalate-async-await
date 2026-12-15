@@ -29,7 +29,7 @@ import org.kohsuke.MetaInfServices;
 import net.tascalate.async.spi.SchedulerResolver;
 
 @MetaInfServices(SchedulerResolver.class)
-public class GetDefaultsOverrideScheduler extends AbstractScopedScheduler {
+public class GetDefaultsOverrideScheduler extends AbstractScopedSchedulerResolver {
     public GetDefaultsOverrideScheduler() {
         super(SchedulerScope.DEFAULTS_OVERRIDE, 200);
     }

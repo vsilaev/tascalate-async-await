@@ -78,13 +78,10 @@
 	</dependencies>
 	<build>
 		<plugins>
-			<!-- NO NEED FOR JavaFlow - @suspendable methods have no actual bodies -->
-			<!-- 
 			<plugin>
 				<groupId>net.tascalate.javaflow</groupId>
 				<artifactId>net.tascalate.javaflow.tools.maven</artifactId>
 			</plugin>
-			-->
 			<plugin>
 				<groupId>dev.aspectj</groupId>
 				<artifactId>aspectj-maven-plugin</artifactId>

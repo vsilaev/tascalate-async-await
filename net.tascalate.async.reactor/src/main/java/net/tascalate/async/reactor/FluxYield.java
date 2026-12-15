@@ -34,11 +34,11 @@ public final class FluxYield<T> extends TAsyncYield<T, Flux<T>> {
     
     private FluxYield() {}
     
-    public final @suspendable YieldReply<T> yield(Mono<T> mono) {
+    public final @suspendable <R extends T> YieldReply<R> yield(Mono<R> mono) {
         return ReactorCallContext.methodCallMustBeReplaced();
     }
-    
-    public final @suspendable YieldReply<T> yield(Flux<T> mono) {
+
+    public final @suspendable <R extends T> YieldReply<R> yield(Flux<R> mono) {
         return ReactorCallContext.methodCallMustBeReplaced();
     }
     

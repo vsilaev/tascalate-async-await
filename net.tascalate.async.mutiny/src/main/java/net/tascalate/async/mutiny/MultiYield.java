@@ -34,11 +34,11 @@ public final class MultiYield<T> extends TAsyncYield<T, Multi<T>> {
     
     private MultiYield() {}
     
-    public final @suspendable YieldReply<T> yield(Uni<T> mono) {
+    public final @suspendable <R extends T> YieldReply<R> yield(Uni<R> mono) {
         return MutinyCallContext.methodCallMustBeReplaced();
     }
     
-    public final @suspendable YieldReply<T> yield(Multi<T> multi) {
+    public final @suspendable <R extends T> YieldReply<R> yield(Multi<R> multi) {
         return MutinyCallContext.methodCallMustBeReplaced();
     }
     

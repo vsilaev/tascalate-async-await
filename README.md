@@ -1,4 +1,4 @@
-[![Maven Central](https://img.shields.io/maven-central/v/net.tascalate.async/net.tascalate.async.parent.svg)](https://search.maven.org/artifact/net.tascalate.async/net.tascalate.async.parent/1.6.0/pom) [![GitHub release](https://img.shields.io/github/release/vsilaev/tascalate-async-await.svg)](https://github.com/vsilaev/tascalate-async-await/releases/tag/1.6.0) [![license](https://img.shields.io/github/license/vsilaev/tascalate-async-await.svg)](https://github.com/vsilaev/tascalate-async-await/blob/master/LICENSE)
+[![Maven Central](https://img.shields.io/maven-central/v/net.tascalate.async/net.tascalate.async.parent.svg)](https://search.maven.org/artifact/net.tascalate.async/net.tascalate.async.parent/2.0.0/pom) [![GitHub release](https://img.shields.io/github/release/vsilaev/tascalate-async-await.svg)](https://github.com/vsilaev/tascalate-async-await/releases/tag/2.0.0) [![license](https://img.shields.io/github/license/vsilaev/tascalate-async-await.svg)](https://github.com/vsilaev/tascalate-async-await/blob/master/LICENSE)
 
 ![Tascalate Logo](https://raw.githubusercontent.com/vsilaev/tascalate-async-await/refs/heads/master/logo_wide_dark.svg#gh-dark-mode-only)
 ![Tascalate Logo](https://raw.githubusercontent.com/vsilaev/tascalate-async-await/refs/heads/master/logo_wide_light.svg#gh-light-mode-only)
@@ -26,7 +26,7 @@ pluginManagement {
     resolutionStrategy {
         eachPlugin {
             if (requested.id.id == "async-await") {
-                useModule("net.tascalate.async:net.tascalate.async.tools.gradle:1.6.0")
+                useModule("net.tascalate.async:net.tascalate.async.tools.gradle:2.0.0")
             } else if (requested.id.id == "continuations") {
                 useModule("net.tascalate.javaflow:net.tascalate.javaflow.tools.gradle:2.9.0")
             }
@@ -47,18 +47,18 @@ plugins {
 }
 ...
 dependencies {
-    implementation 'net.tascalate.async:net.tascalate.async.runtime:1.6.0'
+    implementation 'net.tascalate.async:net.tascalate.async.runtime:2.0.0'
     // The rest is optional and per your project requirements
     /* Async/Await Extras + Tascalate Concurrent */
     /*
-    implementation 'net.tascalate.async:net.tascalate.async.extras:1.6.0'
+    implementation 'net.tascalate.async:net.tascalate.async.extras:2.0.0'
     implementation 'net.tascalate:net.tascalate.concurrent:0.9.12'
     */
     
     /* Necessary only for different providers */
     /*
-    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.provided:1.6.0'
-    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.propagated:1.6.0'
+    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.provided:2.0.0'
+    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.propagated:2.0.0'
     */
 }
 ```
@@ -71,7 +71,7 @@ buildscript {
     }
 
     dependencies {
-        classpath 'net.tascalate.async:net.tascalate.async.tools.gradle:1.6.0'
+        classpath 'net.tascalate.async:net.tascalate.async.tools.gradle:2.0.0'
         classpath 'net.tascalate.javaflow:net.tascalate.javaflow.tools.gradle:2.9.0'
         /* other plugins */
     }
@@ -87,7 +87,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'net.tascalate.async:net.tascalate.async.runtime:1.6.0'
+    implementation 'net.tascalate.async:net.tascalate.async.runtime:2.0.0'
     /* other dependencies */
 }
 ```
@@ -99,7 +99,7 @@ buildscript {
     }
 
     dependencies {
-        classpath 'net.tascalate.async:net.tascalate.async.tools.gradle:1.6.0'
+        classpath 'net.tascalate.async:net.tascalate.async.tools.gradle:2.0.0'
         classpath 'net.tascalate.javaflow:net.tascalate.javaflow.tools.gradle:2.9.0'
         /* other plugins */
     }
@@ -115,10 +115,10 @@ repositories {
 }
 
 dependencies {
-    implementation 'net.tascalate.async:net.tascalate.async.runtime:1.6.0'
+    implementation 'net.tascalate.async:net.tascalate.async.runtime:2.0.0'
     
     /* Async/Await Extras */
-    implementation 'net.tascalate.async:net.tascalate.async.extras:1.6.0'
+    implementation 'net.tascalate.async:net.tascalate.async.extras:2.0.0'
     
     /* Promise<T> implementation */
     /* Necessary because net.tascalate.async.extras uses it as an */
@@ -126,9 +126,9 @@ dependencies {
     implementation 'net.tascalate:net.tascalate.concurrent:0.9.12'
     
     /* Necessary only for different providers */
-    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.provided:1.6.0'
+    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.provided:2.0.0'
     /*
-    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.propagated:1.6.0'
+    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.propagated:2.0.0'
     */
 
     
@@ -149,7 +149,7 @@ First, add Maven dependency to the library runtime:
 <dependency>
     <groupId>net.tascalate.async</groupId>
     <artifactId>net.tascalate.async.runtime</artifactId>
-    <version>1.6.0</version>
+    <version>2.0.0</version>
 </dependency>
 ```
 Second, add the following build plugins in the specified order:
@@ -160,7 +160,7 @@ Second, add the following build plugins in the specified order:
     <plugin>
       <groupId>net.tascalate.async</groupId>
       <artifactId>net.tascalate.async.tools.maven</artifactId>
-      <version>1.6.0</version>
+      <version>2.0.0</version>
       <executions>
         <execution>
           <id>tascalate-async-enhance-main-classes</id> 
@@ -420,13 +420,13 @@ import net.tascalate.async.AsyncYield;
 import net.tascalate.async.async;
 
 @async AsyncGenerator<String> produceAsyncStrings() {
-    AsyncYield<String> async = AsyncGenerator.start();
-    async.yield( "Start" ); // Yield ready value
+    AsyncYield<String> emitter = AsyncGenerator.start();
+    emitter.yield( "Start" ); // Yield ready value
 
     // Yield pending values    
-    async.yield( asyncProduceValue("A", 150) );
-    async.yield( asyncProduceValue("B", 200) );
-    async.yield( asyncProduceValue("C", 170) );
+    emitter.yield( asyncProduceValue("A", 150) );
+    emitter.yield( asyncProduceValue("B", 200) );
+    emitter.yield( asyncProduceValue("C", 170) );
 
     /* Sequence<CompletionStage<String>> */ 
     var stringsDEF = AsyncGenerator.readyFirst(
@@ -435,23 +435,23 @@ import net.tascalate.async.async;
         asyncProduceValue("D", 100)
     );
     // Emit a sequence of pending values (resolved come first) 
-    async.yield( stringsDEF );
+    emitter.yield( stringsDEF );
 
     // Forward values emited by another generator    
-    async.yield( produceAsyncStringsXYZ() );
+    emitter.yield( produceAsyncStringsXYZ() );
         
-    async.yield( "Finish" );
+    emitter.yield( "Finish" );
 
     // Return from the function
-    return async.yield();
+    return emitter.yield();
 }
     
 @async AsyncGenerator<String> produceAsyncStringsXYZ() {
-    var async = AsyncGenerator.<String>start();
+    var emitter = AsyncGenerator.<String>start();
     for (var v : List.of("X", "Y", "Z")) {
-        async.yield( asyncProduceValue(v, 50) );
+        emitter.yield( asyncProduceValue(v, 50) );
     }
-    return async.yield();
+    return emitter.yield();
 }
 
 <T> CompletionStage<T> asyncProduceValue(T v, long  delayMillis) {
@@ -468,7 +468,7 @@ import net.tascalate.async.async;
     }, ForkJoinPool.commonPool());
 }
 ```
- An **async generator method** is a method annotated with `@async` that returns `AsyncGenerator<T>`. Inside the method body, create an `AsyncYield<T>` helper by calling `AsyncGenerator.<T>start()`. Any variable name is allowed; choose a consistent name across the codebase such as `async` or a single letter like `g`.
+An **async generator method** is a method annotated with `@async` that returns `AsyncGenerator<T>`. Inside the method body, create an `AsyncYield<T>` helper by calling `AsyncGenerator.<T>start()`. Any variable name is allowed; choose a consistent name across the codebase such as `emitter` or `async` or a single letter like `g`.
 
 Use the `AsyncYield<T>` variable to yield values of these forms:
 1.  `CompletionStage<T>` or a subclass -- a single pending value.
@@ -476,13 +476,13 @@ Use the `AsyncYield<T>` variable to yield values of these forms:
 3.  `net.tascalate.async.Sequence<? extends CompletionStage<? extends T>>` -- a sequence of pending values.
 4.  `AsyncGenerator<T>` -- a nested generator, which is a special case of the sequence option.
     
-End the method with `return async.yield()`. Treat `return async.yield()` as a single, atomic syntax construct -- do **not** assign the result of `async.yield()` to a variable for later reuse while this leads to unexpected behavior. Instead, call `async.yield()` directly at the point where you want to yield and immediately return its result.
+End the method with `return emitter.yield()`. Treat `return emitter.yield()` as a single, atomic syntax construct -- do **not** assign the result of `emitter.yield()` to a variable for later reuse while this leads to unexpected behavior. Instead, call `emitter.yield()` directly at the point where you want to yield and immediately return its result.
 ```java
 // Correct
-return async.yield();
+return emitter.yield();
 
 // Incorrect -- do not do this
-var someVar = async.yield();
+var someVar = emitter.yield();
 return someVar;
 ```
 Now let us take a look how the async generator can be consumed:
@@ -500,7 +500,7 @@ Now let us take a look how the async generator can be consumed:
 ```
 From the *consumer* perspective, an `AsyncGenerator<T>` represents a `null`‑terminated sequence of pending values. The core iteration loop repeatedly calls `generator.next()` and stops when that call returns `null`. Each `next()` invocation yields a pending item of type `CompletionStage<T>`  or `null` if the generator has finished. After receiving a pending item you **must await** that promise until it settles to obtain the actual `T` value or an error. Calling `generator.next()` without awaiting a previously returned promise is allowed, but it does **not** avoid suspension: the *consumer* will still be suspended when it attempts to advance the generator without awaiting the not‑yet‑settled result. For predictable ordering and simpler error handling, prefer to `await` each returned promise before calling `next()` again.
 
-What happens on the *producer* side i.e. inside the `produceAsyncStrings()` generator while the *consumer* iterates over? An `AsyncGenerator<T>` method starts **suspended** when created. Each time the *consumer* calls `generator.next()`, the generator **resumes**, executes until it reaches a `async.yield(...)` (or returns), and then **suspends** again. The value passed to `async.yield(...)` is what the *consumer* receives (a `CompletionStage<T>`, or `T` wrapped inside a completed future). The generator does not continue past the `yield` until the *consumer* advances the iteration again. When the generator yields a pending item (a `CompletionStage<T>`), the *consumer* receives that pending stage and will normally await it to obtain the actual `T` or an error. The generator remains suspended after yielding. In typical usage the generator will not resume until the *consumer* both (a) observes/awaits the yielded stage (so ordering and backpressure are preserved) and (b) calls `next()` again to request the following item. When the generator yields a `Sequence` of `CompletionStage`-s or another `AsyncGenerator`, the generator method is suspended until that entire sequence or nested generator has been fully consumed by the *consumer*.
+What happens on the *producer* side i.e. inside the `produceAsyncStrings()` generator while the *consumer* iterates over? An `AsyncGenerator<T>` method starts **suspended** when created. Each time the *consumer* calls `generator.next()`, the generator **resumes**, executes until it reaches a `emitter.yield(...)` (or returns), and then **suspends** again. The value passed to `emitter.yield(...)` is what the *consumer* receives (a `CompletionStage<T>`, or `T` wrapped inside a completed future). The generator does not continue past the `yield` until the *consumer* advances the iteration again. When the generator yields a pending item (a `CompletionStage<T>`), the *consumer* receives that pending stage and will normally await it to obtain the actual `T` or an error. The generator remains suspended after yielding. In typical usage the generator will not resume until the *consumer* both (a) observes/awaits the yielded stage (so ordering and backpressure are preserved) and (b) calls `next()` again to request the following item. When the generator yields a `Sequence` of `CompletionStage`-s or another `AsyncGenerator`, the generator method is suspended until that entire sequence or nested generator has been fully consumed by the *consumer*.
 
 Use the `generator` inside the *consumer* within a `try-with-resources` block so it is always closed when the *consumer* stops iterating or an error occurs. This guarantees the generator’s finalization logic runs even if the *consumer* returns early, throws an exception, or abandons iteration.
 ## Alternative iteration options
@@ -553,7 +553,7 @@ The Java version using Tascalate Async/Await is slightly more verbose, but the u
 **IMPORTANT:** Do not share an `AsyncGenerator`, its `iterator()` or `values().iterator()` across multiple threads! These types *facilitate* asynchronous control flow but are not thread‑safe: they maintain internal suspension and lifecycle state that must be accessed from a single execution context at a time. Only three kinds of callers are guaranteed to provide the correct execution context for consuming an `AsyncGenerator`: asynchronous tasks, other asynchronous generators, and suspendable methods. If you must cross thread boundaries, convert yielded values into a thread‑safe handoff (will be shown below) rather than sharing the generator or its iterator directly.
 
 ## Controlling asynchronous generator from consumer
-Tascalate Async / Await `AsyncGenerator` supports passing a value from the *consumer* back to the *producer* (generator) by calling `generator.next(param)`. When the consumer supplies `param`, that value becomes a part of the result of the corresponding `async.yield(...)` expression inside the generator method (the *producer* receives it when it resumes). This mirrors ECMAScript’s `next(value)` behavior and enables two‑way communication: the *consumer* can send control data, acknowledgements, or backpressure hints to the *producer*. Let's review the following example:
+Tascalate Async / Await `AsyncGenerator` supports passing a value from the *consumer* back to the *producer* (generator) by calling `generator.next(param)`. When the consumer supplies `param`, that value becomes a part of the result of the corresponding `emitter.yield(...)` expression inside the generator method (the *producer* receives it when it resumes). This mirrors ECMAScript’s `next(value)` behavior and enables two‑way communication: the *consumer* can send control data, acknowledgements, or backpressure hints to the *producer*. Let's review the following example:
 ```java
 @async CompletionStage<String> collectLetters(int  n) {
     try (var g = asyncLetter()) {
@@ -561,25 +561,25 @@ Tascalate Async / Await `AsyncGenerator` supports passing a value from the *cons
         for (int i = 0; i < n; i++) {
             result += await( g.next(i) );
         }
-        return  async(result);
+        return async(result);
     }
 }
 
 @async AsyncGenerator<String> asyncLetter() {
-    var async = AsyncGenerator.<String>start();
+    var emitter = AsyncGenerator.<String>start();
     /*YieldReply<String>*/
-    var reply = async.yield(Sequence.empty()); // <== this requires explanation
+    var reply = emitter.yield(Sequence.empty()); // <== this requires explanation
     try {
         while (true) {
             var ch = (char)( ((Number)reply.param).intValue() % 26 + 65);
-            reply = async.yield( asyncProduceValue(new String(new char[]{ch})) );
+            reply = emitter.yield( asyncProduceValue(new String(new char[]{ch})) );
         }
     } finally {
         System.out.println("asyncLetter() generator is closed");
     }
 }
 ```
-The `asyncLetter` generator produces an effectively infinite stream of single‑letter strings. The *consumer* controls which letter is produced by passing a character code to `generator.next(param)`. The *consumer* iterates over the generated values and collects `n` generated letters as a string with characters `'A'..'A'+n` cycling. Inside the *producer*, each `async.yield(...)` returns an `YieldReply<String>` object that exposes two fields: `value` for the resolved yielded value and `param` for the parameter supplied by the *consumer*. Note that, as in ECMAScript, there is no *consumer* parameter available for the very first `next()` call. To work around this, yield an empty sequence at the start of the generator so the *producer* can receive a parameter on the subsequent resume. Finally, even though the generator is infinite, its `finally` or close logic runs when the *consumer* breaks out of the loop and the generator is closed via `try‑with‑resources`, ensuring deterministic cleanup.
+The `asyncLetter` generator produces an effectively infinite stream of single‑letter strings. The *consumer* controls which letter is produced by passing a character code to `generator.next(param)`. The *consumer* iterates over the generated values and collects `n` generated letters as a string with characters `'A'..'A'+n` cycling. Inside the *producer*, each `emitter.yield(...)` returns an `YieldReply<String>` object that exposes two fields: `value` for the resolved yielded value and `param` for the parameter supplied by the *consumer*. Note that, as in ECMAScript, there is no *consumer* parameter available for the very first `next()` call. To work around this, yield an empty sequence at the start of the generator so the *producer* can receive a parameter on the subsequent resume. Finally, even though the generator is infinite, its `finally` or close logic runs when the *consumer* breaks out of the loop and the generator is closed via `try‑with‑resources`, ensuring deterministic cleanup.
 
 Use this feature sparingly and document the expected parameter type and semantics for each generator: mismatched expectations between producer and consumer can cause logic errors. Handle `null` or absent parameters explicitly and ensure the producer validates incoming values before using them.
 
@@ -587,11 +587,11 @@ Use this feature sparingly and document the expected parameter type and semantic
 `AsyncGenerator` is inherently designed to easy chain several generators. This makes it fairly simple to create a generic `concat` operator, as shown in the following example:
 ```java
 static  @async <T> AsyncGenerator<T> concat(Iterable<? extends AsyncGenerator<? extends T>> generators) {
-   var async = AsyncGenerator.<T>start();
+   var emitter = AsyncGenerator.<T>start();
    for (var g : generators) {
-	     async.yield(g);
+	     emitter.yield(g);
    }
-   return async.yield(); 
+   return emitter.yield(); 
 }
 ```
 However, implementing ZIP-like operators (i.e. combining results of several generators) efficiently is pretty tricky. For instance, imagine this scenario: we have a number of independent generators, each capable of providing a weather forecast when queried, and our goal is to create a generator that delivers the first forecast available. The naïve implementation is as follows:
@@ -603,7 +603,7 @@ record WeatherForecast() {...}
 @async AsyncGenerator<WeatherForecast> nextForecastC() {...}
 
 @async AsyncGenerator<WeatherForecast> nextForecast() {
-    var async = AsyncGenerator.<WeatherForecast>start();
+    var emitter = AsyncGenerator.<WeatherForecast>start();
     try (var ga = nextForecastA();
          var gb = nextForecastB();
          var gc = nextForecastC()) {
@@ -631,16 +631,16 @@ record WeatherForecast() {...}
             /*
             var fastest = net.tascalate.concurrent.Promises.any(false, pending);
             */
-            async.yield(fastest);
+            emitter.yield(fastest);
         }
     }
-    return  async.yield(); 
+    return  emitter.yield(); 
 }
 ```
 Also, the code looks pretty good: we are  selecting the first ready result with the `CompletableFuture.anyOf`, so the code should be parallel. However, there is a hidden caveat: calls to `AsyncGenerator.next()` are executed sequentially, meaning we have to wait for *all* generators  to yield their next pending value. This leads exactly to what we previously referred as *async/await hell* in the asynchronous task methods section. To address this challenge, the user can convert each `AsyncGenerator<T>` into a `ConcurrentGenerator<T>` and modify the code accordingly, as shown below:
 ```java
 @async AsyncGenerator<WeatherForecast> nextForecast() {
-    var async = AsyncGenerator.<WeatherForecast>start();
+    var emitter = AsyncGenerator.<WeatherForecast>start();
     try (var ga = nextForecastA().concurrent();
          var gb = nextForecastB().concurrent();
          var gc = nextForecastC().concurrent()) {
@@ -654,21 +654,21 @@ Also, the code looks pretty good: we are  selecting the first ready result with 
                  // All generators are over
                  break;
              }
-             async.yield(item);
+             emitter.yield(item);
 
              // Alternative option is to yield pendingItem
              // However, the consumer of generator must be able
              // to handle NoSuchElementException on it's own
              /*
              try {
-                 async.yield(pendingItem);
+                 emitter.yield(pendingItem);
              } catch (NoSuchElementException ex) {
                  break;
              }
              */
          }
     }
-    return  async.yield(); 
+    return emitter.yield(); 
 }
 ```
 Let's review the code step by step. Initially, we transform an `AsyncGenerator<T>` into a `ConcurrentGenerator<T>` by invoking `AsyncGenerator.concurrent()`. Since the resulting object implements `AutoCloseable` and takes care of closing the underlying asynchronous generator, we utilize it within a `try-with-resources` block. The sole remaining API method in `ConcurrentGenerator<T>` is `take()`, which retrieves the next available item from the underlying asynchronous generator (if available). This method produces a result of type `ConcurrentGenerator.Result<T>` with the following interface:
@@ -688,11 +688,11 @@ Afterwards we combine 3 returned promises into a single `CompletionStage<Weather
 A key aspect to emphasize is that the code provided above cancels the pending item we are awaiting at every step (first parameter to `ConcurrentGenerator.any(...)` is `true`. In other words, the first available item from any of generators is selected while the remaining ones get canceled. This requires each individual generator, such as `nextForecastB`, to handle cancellation exceptions for each yielded item, as demonstrated below:
 ```java
 @async AsyncGenerator<WeatherForecast> nextForecastB() {
-    var  async = AsyncGenerator.<WeatherForecast>start();
+    var  emitter = AsyncGenerator.<WeatherForecast>start();
     try {
         for (int  i = 0; i < 9; i++) {
             try {
-                async.yield( someExternalAsyncServiceProducingWeatherForecast() );
+                emitter.yield( someExternalAsyncServiceProducingWeatherForecast() );
             } catch (CancellationException ex) {
                 System.out.println("Skip item in Generator B");
             }
@@ -700,13 +700,13 @@ A key aspect to emphasize is that the code provided above cancels the pending it
     } finally {
         System.out.println("<< GEN B IS OVER ");
     }
-    return  async.yield();
+    return emitter.yield();
 }
 ```
 Of course, zipping can be done not just by taking the first item available from each generator, but also by gathering a collection of items from all the generators' steps as a single frame:
 ```java
 @async AsyncGenerator<List<WeatherForecast>> nextForecastAll() {
-    var async = AsyncGenerator.<List<WeatherForecast>>start();
+    var emitter = AsyncGenerator.<List<WeatherForecast>>start();
     try (var ga = nextForecastA().concurrent();
          var gb = nextForecastB().concurrent();
          var gc = nextForecastC().concurrent()) {
@@ -714,7 +714,7 @@ Of course, zipping can be done not just by taking the first item available from 
             var  pendingItem = ConcurrentGenerator.all(ga.take(), gb.take(), gc.take());
             try {
                 var  item = await( pendingItem );
-                async.yield(item);
+                emitter.yield(item);
             } catch (NoSuchElementException ex) {
                 System.out.println("Over!!!");
                 // All generators are over
@@ -724,7 +724,7 @@ Of course, zipping can be done not just by taking the first item available from 
     } finally {
         System.out.println("<< GEN :MERGED: IS OVER ");
     }
-    return  async.yield();
+    return emitter.yield();
 }
 ```
 As an extension to `all`, a more intriguing alternative is utilizing `ConcurrentGenerator.combine`, which facilitates the transformation of a generic `List` into a specialized application-dependent object. Refer to the library's source code for further insights.
@@ -752,10 +752,14 @@ package net.tascalate.async;
 
 public interface Scheduler {
    ...    
-    abstract public CompletionStage<?> schedule(Runnable runnable);
+    abstract public CompletionStage<?> schedule(Runnable runnable, Set<SchedulingHint> hints);
     
     default Runnable contextualize(Runnable resumeContinuation) {
         return resumeContinuation;
+    }
+
+    default <T, R> Function<T, R> contextualize(Function<T, R> deferredAction) {
+        return deferredAction;
     }
    ...
 }

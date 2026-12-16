@@ -292,7 +292,7 @@ class AsyncGeneratorMethodTransformer extends AbstractAsyncMethodTransformer {
         // Maxs
         // 2 for exception handling & asyncResult replacement
         result.maxLocals = Math.max(originalAsyncMethod.maxLocals - argumentsLength + thisShiftNecessary, 2);
-        result.maxStack = Math.max(originalAsyncMethod.maxStack, 2);
+        result.maxStack = Math.max(originalAsyncMethod.maxStack + 1, 2);  //+1 due to ALOAD in optimized calls
 
         return result;        
     }

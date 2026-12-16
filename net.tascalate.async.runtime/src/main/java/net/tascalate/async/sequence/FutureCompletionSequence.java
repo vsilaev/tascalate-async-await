@@ -24,7 +24,6 @@
  */
 package net.tascalate.async.sequence;
 
-import java.util.Collection;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.Set;
@@ -35,9 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 import java.util.function.BiConsumer;
-import java.util.stream.Stream;
 
-import net.tascalate.async.Sequence;
 import net.tascalate.async.SequenceKind;
 import net.tascalate.async.core.AbstractAsyncMethod;
 import net.tascalate.async.core.AsyncMethodExecutor;
@@ -117,6 +114,11 @@ public class FutureCompletionSequence<T, F extends CompletionStage<T>> extends P
 
     @Override
     public void close() {
+        close(null);
+    }
+
+    @Override
+    protected void close(AbstractAsyncMethod caller) {
         inProgress = Integer.MIN_VALUE;
         cancelPolicy.apply(enlistedPromises, pendingPromises);
         enlistedPromises.clear();
@@ -184,32 +186,4 @@ public class FutureCompletionSequence<T, F extends CompletionStage<T>> extends P
             getClass().getSimpleName(), consumerLock, inProgress, settledPromises
         );
     }
-
-    public static <T, F extends CompletionStage<T>> Sequence<F> create(Stream<? extends F> pendingPromises, int chunkSize) {
-        return create(pendingPromises, chunkSize, CancelPolicy.ENLISTED);
-    }
-    
-    public static <T, F extends CompletionStage<T>> Sequence<F> create(Stream<? extends F> pendingPromises, 
-                                                                       int chunkSize,
-                                                                       CancelPolicy cancelPolicy) {
-        return create(pendingPromises.iterator(), chunkSize, cancelPolicy);
-    }
-
-
-    public static <T, F extends CompletionStage<T>> Sequence<F> create(Collection<? extends F> pendingPromises, int chunkSize) {
-        return create(pendingPromises, chunkSize, CancelPolicy.ALL);
-    }
-    
-    public static <T, F extends CompletionStage<T>> Sequence<F> create(Collection<? extends F> pendingPromises, 
-                                                                       int chunkSize,
-                                                                       CancelPolicy cancelPolicy) {
-        return create(pendingPromises.iterator(), chunkSize, cancelPolicy);
-    }
-    
-    private static <T, F extends CompletionStage<T>> Sequence< F> create(Iterator<? extends F> pendingPromises, 
-                                                                         int chunkSize,
-                                                                         CancelPolicy cancelPolicy) {
-        return new FutureCompletionSequence<>(pendingPromises, chunkSize, cancelPolicy);
-    }
-
 }

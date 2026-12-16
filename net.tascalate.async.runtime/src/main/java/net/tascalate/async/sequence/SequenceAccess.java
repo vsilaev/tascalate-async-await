@@ -99,5 +99,31 @@ public final class SequenceAccess {
                 return sequence.next(param);    
         }
     }
+    
+    public static @suspendable <T> void closePendingValues(Sequence<? extends T> sequence, AbstractAsyncMethod caller) {
+        PendingValuesSequence<? extends T> typedSequence = 
+                (PendingValuesSequence<? extends T>)sequence;        
+        typedSequence.close(caller);
+    }
+    
+    public static @suspendable <T> void __close(Sequence<? extends T> sequence, AbstractAsyncMethod caller) {
+        SequenceKind kind = SequenceKind.kindOf(sequence);
+        switch (kind) {
+            case READY_VALUES_CUSTOMIZABLE:
+            case READY_VALUES_REGULAR: {     
+                ReadyValuesSequence<? extends T> typedSequence = (ReadyValuesSequence<? extends T>)sequence;
+                typedSequence.close();
+                break;
+            }
+            case PENDING_VALUES_CUSTOMIZABLE:
+            case PENDING_VALUES_REGULAR: {
+                PendingValuesSequence<? extends T> typedSequence = (PendingValuesSequence<? extends T>)sequence;        
+                typedSequence.close(caller);
+                break;
+            }
+            default:
+                sequence.close();    
+        }
+    }
 
 }

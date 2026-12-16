@@ -30,11 +30,12 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 import net.tascalate.async.sequence.OrderedSequence;
+import net.tascalate.async.sequence.ReadyValuesSequence;
 
 public interface Sequence<T> extends Iterable<T>, AutoCloseable {
     @suspendable T next();
     
-    @suspendable void close();
+    void close();
     
     default <D> D as(Function<? super Sequence<T>, ? extends D> decoratorFactory) {
         return decoratorFactory.apply(this);
@@ -93,29 +94,28 @@ public interface Sequence<T> extends Iterable<T>, AutoCloseable {
         return SequenceKind.GENERIC_REGULAR;
     }
     
-    @SuppressWarnings("unchecked")
-    public static <T> Sequence<T> empty() {
-        return (Sequence<T>)OrderedSequence.EMPTY_SEQUENCE;
+    public static <T> ReadyValuesSequence<T> empty() {
+        return ReadyValuesSequence.empty();
     }
     
-    public static <T> Sequence<T> just(T value) {
+    public static <T> ReadyValuesSequence<T> just(T value) {
         return OrderedSequence.just(value); 
     }
     
-    public static <T> Sequence<T> of(T value) {
+    public static <T> ReadyValuesSequence<T> of(T value) {
         return of(Stream.of(value));
     }
     
     @SafeVarargs
-    public static <T> Sequence<T> of(T... values) {
+    public static <T> ReadyValuesSequence<T> of(T... values) {
         return of(Stream.of(values));
     }
 
-    public static <T> Sequence<T> of(Iterable<? extends T> values) {
+    public static <T> ReadyValuesSequence<T> of(Iterable<? extends T> values) {
         return OrderedSequence.create(values);
     }
     
-    public static <T> Sequence<T> of(Stream<? extends T> values) {
+    public static <T> ReadyValuesSequence<T> of(Stream<? extends T> values) {
         return OrderedSequence.create(values);
     }
 }

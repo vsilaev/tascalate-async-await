@@ -24,7 +24,11 @@
  */
 package net.tascalate.async.sequence;
 
+import java.util.Collection;
+import java.util.Iterator;
 import java.util.NoSuchElementException;
+import java.util.concurrent.CompletionStage;
+import java.util.stream.Stream;
 
 import net.tascalate.async.CustomizableSequence;
 import net.tascalate.async.Sequence;
@@ -80,7 +84,7 @@ public abstract class PendingValuesSequence<T> implements Sequence<T> {
                 public void close() {
                     current = null;
                     advance = false;
-                    PendingValuesSequence.this.close();
+                    PendingValuesSequence.this.close(exactCaller);
                 }
                 
                 protected @suspendable void advanceIfNecessary() {
@@ -109,4 +113,76 @@ public abstract class PendingValuesSequence<T> implements Sequence<T> {
     protected @suspendable T takeNext(Object param, AbstractAsyncMethod caller) {
         throw new UnsupportedOperationException();
     }
+    
+    abstract
+    public @suspendable void close();
+    
+    abstract 
+    protected @suspendable void close(AbstractAsyncMethod caller);
+    
+    @SuppressWarnings("unchecked")
+    public static <T> PendingValuesSequence<T> empty() {
+        return (PendingValuesSequence<T>)EMPTY_SEQUENCE;
+    }
+    
+
+    public static <T, F extends CompletionStage<T>> PendingValuesSequence<F> create(Stream<? extends F> pendingPromises, int chunkSize) {
+        return create(pendingPromises, chunkSize, CancelPolicy.ENLISTED);
+    }
+    
+    public static <T, F extends CompletionStage<T>> PendingValuesSequence<F> create(Stream<? extends F> pendingPromises, 
+                                                                                    int chunkSize,
+                                                                                    CancelPolicy cancelPolicy) {
+        return create(pendingPromises.iterator(), chunkSize, cancelPolicy);
+    }
+
+
+    public static <T, F extends CompletionStage<T>> PendingValuesSequence<F> create(Collection<? extends F> pendingPromises, int chunkSize) {
+        return create(pendingPromises, chunkSize, CancelPolicy.ALL);
+    }
+    
+    public static <T, F extends CompletionStage<T>> PendingValuesSequence<F> create(Collection<? extends F> pendingPromises, 
+                                                                                    int chunkSize,
+                                                                                    CancelPolicy cancelPolicy) {
+        return create(pendingPromises.iterator(), chunkSize, cancelPolicy);
+    }
+    
+    private static <T, F extends CompletionStage<T>> PendingValuesSequence< F> create(Iterator<? extends F> pendingPromises, 
+                                                                                      int chunkSize,
+                                                                                      CancelPolicy cancelPolicy) {
+        return new FutureCompletionSequence<>(pendingPromises, chunkSize, cancelPolicy);
+    }
+    
+    private static final PendingValuesSequence<Object> EMPTY_SEQUENCE = new PendingValuesSequence<Object>() {
+
+        @Override
+        public SequenceKind kind() {
+            return SequenceKind.PENDING_VALUES_REGULAR;
+        }
+        
+        @Override
+        public Object next() {
+            return null;
+        }
+
+        @Override
+        protected CompletionStage<Object> takeNext(AbstractAsyncMethod caller) {
+            return null;
+        }
+
+        @Override
+        public void close() {
+
+        }
+        
+        @Override
+        public String toString() {
+            return "<empty-sequence>";
+        }
+
+        @Override
+        protected void close(AbstractAsyncMethod caller) {
+        }
+        
+    };
 }

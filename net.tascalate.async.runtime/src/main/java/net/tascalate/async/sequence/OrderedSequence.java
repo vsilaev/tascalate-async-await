@@ -26,10 +26,7 @@ package net.tascalate.async.sequence;
 
 import java.util.Iterator;
 import java.util.NoSuchElementException;
-import java.util.concurrent.CompletionStage;
-import java.util.stream.Stream;
 
-import net.tascalate.async.Sequence;
 import net.tascalate.async.SequenceIterator;
 import net.tascalate.async.SequenceKind;
 
@@ -49,30 +46,6 @@ public class OrderedSequence<T> extends ReadyValuesSequence<T> {
 
         @Override
         public void close() {
-        }
-        
-    };
-    
-    public static final Sequence<Object> EMPTY_SEQUENCE = new ReadyValuesSequence<Object>() {
-
-        @Override
-        public SequenceKind kind() {
-            return SequenceKind.READY_VALUES_REGULAR;
-        }
-
-        @Override
-        protected CompletionStage<Object> takeNext() {
-            return null;
-        }
-
-        @Override
-        public void close() {
-
-        }
-        
-        @Override
-        public String toString() {
-            return "<empty-sequence>";
         }
         
     };
@@ -114,65 +87,5 @@ public class OrderedSequence<T> extends ReadyValuesSequence<T> {
     @Override
     public String toString() {
         return String.format("%s[delegate=%s]", getClass().getSimpleName(), delegate);
-    }
-    
-    public static <T> Sequence<T> just(T value) {
-        return new ReadyValuesSequence<T>() {
-            
-            private volatile boolean closed = false;
-
-            @Override
-            public SequenceKind kind() {
-                return SequenceKind.READY_VALUES_REGULAR;
-            }
-
-            @Override
-            protected T takeNext() {
-                if (closed) {
-                    return null;
-                }
-                closed = true;
-                return value;
-            }
-
-            @Override
-            public void close() {
-                closed = true;
-            }
-            
-            public SequenceIterator<T> iterator(boolean exclusive) {
-                return new SequenceIterator.Closeable<T>() {
-                    @Override
-                    public boolean hasNext() {
-                        return !closed;
-                    }
-
-                    @Override
-                    public T next() {
-                        if (closed) {
-                            throw new NoSuchElementException();
-                        }
-                        closed = true;
-                        return value;
-                    }
-
-                    public void close() {
-                        closed = true;
-                    }
-                };
-            }
-        };
-    }
-    
-    public static <T> Sequence<T> create(Stream<? extends T> items) {
-        return create(items.iterator());
-    }
-
-    public static <T> Sequence<T> create(Iterable<? extends T> items) {
-        return create(items.iterator());
-    }
-    
-    private static <T> Sequence<T> create(Iterator<? extends T> items) {
-        return new OrderedSequence<>(items);
     }
 } 

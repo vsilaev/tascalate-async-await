@@ -163,11 +163,16 @@ class LazyGenerator<T> extends PendingValuesSequence<CompletionStage<T>>
 
     @Override
     public void close() {
+        close(null);
+    }
+
+    @Override
+    protected void close(AbstractAsyncMethod caller) {
         owner.future.cancel(true);
         currentDelegate.close();
         end(null);
         if (done != owner.future) {
-            AsyncMethodExecutor.await(done);
+            AsyncMethodExecutor.await(done, caller);
         }
     }
     

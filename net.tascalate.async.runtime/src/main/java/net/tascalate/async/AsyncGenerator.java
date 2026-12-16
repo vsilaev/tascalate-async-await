@@ -34,8 +34,9 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 import net.tascalate.async.sequence.CancelPolicy;
-import net.tascalate.async.sequence.FutureCompletionSequence;
 import net.tascalate.async.sequence.OrderedSequence;
+import net.tascalate.async.sequence.PendingValuesSequence;
+import net.tascalate.async.sequence.ReadyValuesSequence;
 
 public interface AsyncGenerator<T> extends CustomizableSequence<CompletionStage<T>> { 
     
@@ -107,7 +108,7 @@ public interface AsyncGenerator<T> extends CustomizableSequence<CompletionStage<
         }
     }
     
-    public static <T> Sequence<CompletionStage<T>> from(Collection<? extends T> readyValues) {
+    public static <T> ReadyValuesSequence<CompletionStage<T>> from(Collection<? extends T> readyValues) {
         int size = readyValues == null ? 0 : readyValues.size();
         switch (size) {
             case 0: return Sequence.empty();
@@ -116,49 +117,49 @@ public interface AsyncGenerator<T> extends CustomizableSequence<CompletionStage<
         }
     }
     
-    public static <T> Sequence<CompletionStage<T>> from(Stream<? extends T> readyValues) {
+    public static <T> ReadyValuesSequence<CompletionStage<T>> from(Stream<? extends T> readyValues) {
         return Sequence.of(readyValues.map(CompletableFuture::completedFuture));
     }
     
     @SafeVarargs
-    public static <T, F extends CompletionStage<T>> Sequence<F> readyFirst(F... pendingValues) {
+    public static <T, F extends CompletionStage<T>> PendingValuesSequence<F> readyFirst(F... pendingValues) {
         if (null == pendingValues || pendingValues.length == 0) {
-            return Sequence.empty();
+            return PendingValuesSequence.empty();
         } else {
             return readyFirst(Stream.of(pendingValues), pendingValues.length);
         }
     }
 
-    public static <T, F extends CompletionStage<T>> Sequence<F> readyFirst(Collection<? extends F> pendingValues) {
+    public static <T, F extends CompletionStage<T>> PendingValuesSequence<F> readyFirst(Collection<? extends F> pendingValues) {
         return readyFirst(pendingValues, -1);
     } 
     
-    public static <T, F extends CompletionStage<T>> Sequence<F> readyFirst(Collection<? extends F> pendingValues, int chunkSize) {
+    public static <T, F extends CompletionStage<T>> PendingValuesSequence<F> readyFirst(Collection<? extends F> pendingValues, int chunkSize) {
         return readyFirst(pendingValues, chunkSize, CancelPolicy.ALL);
     }
     
-    public static <T, F extends CompletionStage<T>> Sequence<F> readyFirst(Collection<? extends F> pendingValues, CancelPolicy cancelPolicy) {
+    public static <T, F extends CompletionStage<T>> PendingValuesSequence<F> readyFirst(Collection<? extends F> pendingValues, CancelPolicy cancelPolicy) {
         return readyFirst(pendingValues, -1, cancelPolicy);
     }
     
-    public static <T, F extends CompletionStage<T>> Sequence<F> readyFirst(Collection<? extends F> pendingValues, 
-                                                                           int chunkSize,
-                                                                           CancelPolicy cancelPolicy) {
+    public static <T, F extends CompletionStage<T>> PendingValuesSequence<F> readyFirst(Collection<? extends F> pendingValues, 
+                                                                                        int chunkSize,
+                                                                                        CancelPolicy cancelPolicy) {
         if (pendingValues == null || pendingValues.isEmpty()) {
-            return Sequence.empty();
+            return PendingValuesSequence.empty();
         } else {
-            return FutureCompletionSequence.create(pendingValues, chunkSize, cancelPolicy);
+            return PendingValuesSequence.create(pendingValues, chunkSize, cancelPolicy);
         }
     }
     
-    public static <T, F extends CompletionStage<T>> Sequence<F> readyFirst(Stream<? extends F> pendingValues, int chunkSize) {
-        return FutureCompletionSequence.create(pendingValues, chunkSize);
+    public static <T, F extends CompletionStage<T>> PendingValuesSequence<F> readyFirst(Stream<? extends F> pendingValues, int chunkSize) {
+        return PendingValuesSequence.create(pendingValues, chunkSize);
     }
     
-    public static <T, F extends CompletionStage<T>> Sequence<F> readyFirst(Stream<? extends F> pendingValues, 
+    public static <T, F extends CompletionStage<T>> PendingValuesSequence<F> readyFirst(Stream<? extends F> pendingValues, 
                                                                            int chunkSize,
                                                                            CancelPolicy cancelPolicy) {
-        return FutureCompletionSequence.create(pendingValues, chunkSize, cancelPolicy);
+        return PendingValuesSequence.create(pendingValues, chunkSize, cancelPolicy);
     }
     
     @SuppressWarnings("resource")

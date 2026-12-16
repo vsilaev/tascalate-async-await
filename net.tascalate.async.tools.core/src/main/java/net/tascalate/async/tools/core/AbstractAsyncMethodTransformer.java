@@ -418,10 +418,6 @@ abstract public class AbstractAsyncMethodTransformer {
             originalAsyncMethod.exceptions == null ? null : originalAsyncMethod.exceptions.toArray(new String[originalAsyncMethod.exceptions.size()])
         );
         
-        if (null != originalAsyncMethod.attrs) {
-            originalAsyncMethod.attrs.forEach(result::visitAttribute);
-        }
-        
         // 1. Visit Method Parameters (Names and access flags) FIRST
         if (originalAsyncMethod.parameters != null) {
             for (ParameterNode pn : originalAsyncMethod.parameters) {

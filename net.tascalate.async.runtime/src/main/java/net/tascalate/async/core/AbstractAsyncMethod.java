@@ -25,11 +25,17 @@
 package net.tascalate.async.core;
 
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLongFieldUpdater;
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 
 import org.apache.commons.javaflow.core.StackOwner;
@@ -48,6 +54,9 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
     private static final AtomicLongFieldUpdater<AbstractAsyncMethod> BLOCKER_VERSION_UPDATER = 
             AtomicLongFieldUpdater.newUpdater(AbstractAsyncMethod.class, "blockerVersion");
     
+    private static final AtomicReferenceFieldUpdater<AbstractAsyncMethod, Runnable> COMMIT_UPDATER = 
+            AtomicReferenceFieldUpdater.newUpdater(AbstractAsyncMethod.class, Runnable.class, "commit");
+    
     enum State {
         INITIAL, RUNNING, COMPLETED
     }
@@ -63,6 +72,8 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
     private volatile long blockerVersion = 0;
 
     private volatile PhaseCancellation<?> phaseCancellation;
+    
+    protected volatile Runnable commit;
     
     private StackRecorder stackRecorder;
     
@@ -86,6 +97,7 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
         result.state = State.INITIAL;
         result.blockerVersion = 0;
         result.phaseCancellation = null;
+        result.commit = null; 
         result.stackRecorder = null;
         result.extensionContext = null;
         return result;
@@ -114,31 +126,18 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
         } finally {
             if (!STATE_UPDATER.compareAndSet(this, State.RUNNING, State.COMPLETED)) {
                 throw new IllegalStateException(getClass().getName() + " should be in RUNNING state");
-            }           	
+            }   
         }
     }
     
     abstract protected @suspendable void internalRun();
-
+    
     final boolean isRunning() {
         return state == State.RUNNING;
     }
     
     protected boolean isBlocking() {
         return false;
-    }
-    
-    protected final boolean interrupted() {
-        return future.isCancelled();
-    }
-
-    @SuppressWarnings("unchecked")
-    protected final <T> boolean success(T value) {
-        return ((ResultPromise<T>)future).internalSuccess(value);
-    }
-    
-    protected final <T> boolean failure(Throwable exception) {
-        return ((ResultPromise<?>)future).internalFailure(exception);
     }
     
     protected final Scheduler scheduler() {
@@ -221,7 +220,7 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
     }
 
     private void cancelAwaitIfNecessary(PhaseCancellation<?> phaseCancellation) {
-        if (future.isCancelled()) {
+        if (interrupted()) {
             cancelAwaitUnconditionally(phaseCancellation);
         }
     }
@@ -267,6 +266,10 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
         }
     }
     
+    // StackRecorder optimization contract.
+    // StackRecorder already keeps a reference to this
+    // However, if inverse link is set then it helps
+    // to resolve StackRecorder faster in suspend scenario
     @Override
     protected final StackRecorder getStack() {
         return stackRecorder;
@@ -277,6 +280,102 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
         stackRecorder = value;
     }
     
+    @SuppressWarnings("unchecked")
+    final <T> ResultPromise<T> internalFuture() {
+        return (ResultPromise<T>)future;
+    }
+    
+    private abstract class Outcome implements Runnable {}
+
+    private final class SuccessCommit extends Outcome {
+        final Object value;
+        SuccessCommit(Object value) { 
+            this.value = value; 
+        }
+        @Override public void run() { 
+            internalFuture().internalSuccess(value); 
+        }
+    }
+
+    private final class FailureCommit extends Outcome {
+        final Throwable error;
+        FailureCommit(Throwable error) { 
+            this.error = error; 
+        }
+        @Override public void run() { 
+            internalFuture().internalFailure(error); 
+        }
+    }
+
+    private final class CancellationCommit extends Outcome {
+        final boolean mayInterruptIfRunning;
+        CancellationCommit(boolean mayInterruptIfRunning) { 
+            this.mayInterruptIfRunning = mayInterruptIfRunning; 
+        }
+        @Override public void run() { 
+            internalFuture().internalCancel(mayInterruptIfRunning); 
+        }
+    }
+
+    /** Slot marker: claimed for application, but retains the outcome kind + payload. */
+    private static final class Applied implements Runnable {
+        final Outcome outcome;
+        Applied(Outcome outcome) { 
+            this.outcome = outcome; 
+        }
+        @Override public void run() { 
+            outcome.run(); 
+        }
+    }
+
+    private Outcome outcome() {
+        Runnable c = commit;
+        if (c instanceof Applied) {
+            return ((Applied) c).outcome;
+        }
+        if (c instanceof Outcome) {
+            return (Outcome) c;
+        }
+        return null;
+    }
+    
+    protected final <T> boolean success(T value) {
+        return COMMIT_UPDATER.compareAndSet(this, null, new SuccessCommit(value));
+    }
+
+    protected final boolean failure(Throwable exception) {
+        return COMMIT_UPDATER.compareAndSet(this, null, new FailureCommit(exception));
+    }
+
+    protected final boolean cancellation(boolean mayInterruptIfRunning) {
+        return COMMIT_UPDATER.compareAndSet(this, null, new CancellationCommit(mayInterruptIfRunning));
+    }
+
+    protected final boolean interrupted() {
+        return outcome() instanceof CancellationCommit || internalFuture().isActuallyCancelled();
+    }
+    
+    final boolean commit(boolean mustBeCompleted) {
+        if (internalFuture().isActuallyDone()) {
+            // OK, already committed
+            return false;
+        }
+        Runnable theCommit = commit;
+        if (theCommit instanceof Outcome) {
+            if (COMMIT_UPDATER.compareAndSet(this, theCommit, new Applied((Outcome) theCommit))) {
+                theCommit.run();
+                return true;
+            }
+            return false; // another thread claimed it
+        }
+        
+        if (mustBeCompleted && null == theCommit) {
+            throw new IllegalStateException("Method was not committed " + this);
+        } else {
+            return false; // already Applied (in progress) — not an error
+        }
+    }
+    
     final class ResultPromise<T> extends RestrictedCompletableFuture<T> implements AsyncResult<T> {
         
         ResultPromise() {}
@@ -285,14 +384,115 @@ abstract public class AbstractAsyncMethod extends StackOwner implements Runnable
         public Scheduler scheduler() {
             return scheduler;
         }
+        
+        @Override public boolean isDone() {
+            return super.isDone() || commit != null;
+        }
+        
+        boolean isActuallyDone() { 
+            return super.isDone(); 
+        }
 
+        @Override public boolean isCancelled() {
+            return super.isCancelled() || outcome() instanceof CancellationCommit;
+        }
+        
+        boolean isActuallyCancelled() { 
+            return super.isCancelled(); 
+        }
+
+        @Override public boolean isCompletedExceptionally() {
+            Outcome o = outcome();
+            return super.isCompletedExceptionally()
+                || o instanceof FailureCommit
+                || o instanceof CancellationCommit;   // cancellation is exceptional, per CF contract
+        }
+
+        @SuppressWarnings("unchecked")
+        private T decidedGet() throws ExecutionException {
+            Outcome o = outcome();
+            if (o instanceof SuccessCommit) {
+                return (T) ((SuccessCommit) o).value;
+            }
+            if (o instanceof CancellationCommit) {
+                throw new CancellationException();
+            }
+            throw new ExecutionException(((FailureCommit) o).error);
+        }
+
+        @SuppressWarnings("unchecked")
+        private T decidedJoin() {
+            Outcome o = outcome();
+            if (o instanceof SuccessCommit) {
+                return (T) ((SuccessCommit) o).value;
+            }
+            if (o instanceof CancellationCommit) {
+                throw new CancellationException();
+            }
+            throw new CompletionException(((FailureCommit) o).error);
+        }
+
+        @Override
+        public T get() throws InterruptedException, ExecutionException {
+            if (!super.isDone() && commit != null) return decidedGet();
+            return super.get();
+        }
+
+        @Override
+        public T join() {
+            if (!super.isDone() && commit != null) return decidedJoin();
+            return super.join();
+        }
+
+        @Override
+        public T getNow(T valueIfAbsent) {
+            if (super.isDone()) {
+                return super.getNow(valueIfAbsent);
+            }
+            if (commit != null) {
+                return decidedJoin();
+            }
+            return valueIfAbsent;
+        }
+
+        @Override
+        public T get(long timeout, TimeUnit unit) throws InterruptedException, ExecutionException, TimeoutException {
+            long deadline = System.nanoTime() + unit.toNanos(timeout);
+            for (;;) {
+                if (super.isDone()) {
+                    return super.get();
+                }
+                if (commit != null) {
+                    return decidedGet();
+                }
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) {
+                    throw new TimeoutException();
+                }
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
+                }
+                LockSupport.parkNanos(Math.min(remaining, 1_000_000L)); // 1ms granularity
+            }
+        }
+        
         @Override
         public boolean cancel(boolean mayInterruptIfRunning) {
             boolean doCancel = mayInterruptIfRunning || !isRunning();
             if (!doCancel) {
                 return false;
             }
-            cancelAwaitUnconditionally(phaseCancellation);
+            boolean justCompleted = !isDone() && cancellation(true);
+            if (justCompleted) { 
+                cancelAwaitUnconditionally(phaseCancellation);
+                return true;
+            } else {
+                // This is a part of the finally phase: result is either set, or exception is thrown, or generator ran over
+                return false;
+            }
+        }
+        
+        boolean internalCancel(boolean mayInterruptIfRunning) {
             return super.cancel(mayInterruptIfRunning);
         }
     }

@@ -79,7 +79,7 @@ public class AsyncMethodExecutor {
 
     /**
      */
-    protected void resume(Continuation initialContinuation, Object context) {
+    protected boolean resume(Continuation initialContinuation, Object context) {
         // Continue Continuation
         log.debug("Continueing continuation");
         Continuation newContinuation = initialContinuation.resume(context);
@@ -88,7 +88,7 @@ public class AsyncMethodExecutor {
         if (newContinuation == null) {
             // Continuation finished
             log.debug("Continuation finished");
-            return;
+            return false;
         }
 
         // Continuation suspended
@@ -99,10 +99,10 @@ public class AsyncMethodExecutor {
             throw new InvalidCallContextException("Continuation was suspended incorrectly, use AsyncCall.await");
         }
 
-        setupContinuation(newContinuation);
+        return setupContinuation(newContinuation);
     }
 
-    protected <R, E extends Throwable> void setupContinuation(Continuation continuation) {
+    protected <R, E extends Throwable> boolean setupContinuation(Continuation continuation) {
         @SuppressWarnings("unchecked")
         SuspendParams<R> suspendParams = (SuspendParams<R>)continuation.value();
         
@@ -110,18 +110,16 @@ public class AsyncMethodExecutor {
         AbstractAsyncMethod suspendedMethod = suspendParams.suspendedMethod;
         
         ContinuationResumer<? super R, Throwable> originalResumer = new ContinuationResumer<>(continuation, suspendedMethod);
-        Runnable wrappedResumer = suspendedMethod.createResumeHandler(
-            originalResumer, 
-            suspendedMethod.isBlocking() ? BLOCKING_METHOD_RESUME : NON_BLOCKING_METHOD_RESUME
-        );
+        Runnable wrappedResumer = suspendedMethod.createResumeHandler(originalResumer, resumeMethodHints(suspendedMethod));
         // Setup future and give it a chance to continue the Continuation
         try {
             future.whenComplete((r, e) -> {
                 originalResumer.setup(r, e);
                 wrappedResumer.run();
             });
+            return true;
         } catch (Throwable error) {
-            resume(continuation, FutureResult.failure(error));
+            return resume(continuation, FutureResult.failure(error));
         }
     }
 
@@ -150,6 +148,21 @@ public class AsyncMethodExecutor {
         if (null == currentMethod) {
             currentMethod = InternalCallContext.asyncMethod();
         }
+        
+        // -------------
+        // Never suspend on our own result future. Self-await is emitted only by the
+        // `return async(v)` lowering (incl. try/finally, where javac routes the value
+        // through a local): the real value was already registered by the first
+        // complete(v), and the trailing complete(result) of the lowering loses the
+        // commit CAS — so the awaited value is irrelevant, return null and let the
+        // method run to its end.
+        // Do NOT commit here: completion must stay in commit() AFTER run() unwinds,
+        // otherwise a same-thread scheduler resumes the caller nested inside this
+        // method, before its finally blocks / run() have finished.
+        if (future == currentMethod.future) {
+            return null;
+        }
+        // -------------
 
         // Register (and wrap) promise we are blocking on
         // to support cancellation from outside
@@ -200,7 +213,12 @@ public class AsyncMethodExecutor {
         if (stage instanceof Future) {
             @SuppressWarnings("unchecked")
             Future<R> future = (Future<R>)stage;
-            if (future.isDone()) {
+            
+            boolean done = future instanceof AbstractAsyncMethod.ResultPromise
+                           ? ((AbstractAsyncMethod.ResultPromise<?>)future).isActuallyDone()
+                           : future.isDone();
+            
+            if (done) {
                 try {
                     return FutureResult.success(future.get());
                 } catch (CancellationException ex) {
@@ -296,21 +314,26 @@ public class AsyncMethodExecutor {
         }
         
         void doRun() {
+            boolean resumed;
             if (error == null) {
-                if (call.interrupted()) {
-                    continuation.terminate();
-                } else {
-                    resume(continuation, FutureResult.success(result));
-                }
+                resumed = resume(continuation, FutureResult.success(result));
             } else {
                 Throwable ex = Exceptions.unrollCompletionException(error);
-                if (CloseSignal.INSTANCE == ex || call.interrupted()) {
+                if (CloseSignal.INSTANCE == ex) {
                     continuation.terminate();
+                    resumed = false;
                 } else {
-                    resume(continuation, FutureResult.failure(ex));
+                    resumed = resume(continuation, FutureResult.failure(ex));
                 }
-            }            
+            }
+            if (!resumed) {
+                call.commit(true);
+            }
         }
+    }
+    
+    private static Set<SchedulingHint> resumeMethodHints(AbstractAsyncMethod method) {
+        return method.isBlocking() ? BLOCKING_METHOD_RESUME : NON_BLOCKING_METHOD_RESUME;
     }
     
     private final static Set<SchedulingHint> NON_BLOCKING_METHOD_START = 

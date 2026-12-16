@@ -44,6 +44,7 @@ import net.tascalate.asmx.tree.AbstractInsnNode;
 import net.tascalate.asmx.tree.ClassNode;
 import net.tascalate.asmx.tree.FieldInsnNode;
 import net.tascalate.asmx.tree.FieldNode;
+import net.tascalate.asmx.tree.FrameNode;
 import net.tascalate.asmx.tree.IincInsnNode;
 import net.tascalate.asmx.tree.InsnList;
 import net.tascalate.asmx.tree.InsnNode;
@@ -55,6 +56,7 @@ import net.tascalate.asmx.tree.LineNumberNode;
 import net.tascalate.asmx.tree.MethodInsnNode;
 import net.tascalate.asmx.tree.MethodNode;
 import net.tascalate.asmx.tree.TryCatchBlockNode;
+import net.tascalate.asmx.tree.TypeInsnNode;
 import net.tascalate.asmx.tree.VarInsnNode;
 
 class AsyncTaskMethodTransformer extends AbstractAsyncMethodTransformer {
@@ -265,6 +267,18 @@ class AsyncTaskMethodTransformer extends AbstractAsyncMethodTransformer {
                                                            "complete",
                                                            Type.getMethodDescriptor(COMPLETION_STAGE_TYPE, OBJECT_TYPE),
                                                            false));
+                    
+                    // javac target-typed R to the declared return type and emitted CHECKCAST R
+                    // right after the call (async()'s erasure is CompletionStage). complete()
+                    // returns the internal CompletableFuture, so that cast is stale — drop it
+                    // before the loop clones it.
+                    AbstractInsnNode next = min.getNext();
+                    while (next instanceof LineNumberNode || next instanceof FrameNode) {
+                        next = next.getNext();
+                    }
+                    if (next instanceof TypeInsnNode && next.getOpcode() == CHECKCAST) {
+                        originalAsyncMethod.instructions.remove(next);
+                    }
                     continue;
                 } else if (isYieldCall(min)) {
                     throw new IllegalStateException("YIELD must be used only inside generator methods");
@@ -416,7 +430,8 @@ class AsyncTaskMethodTransformer extends AbstractAsyncMethodTransformer {
     
     private boolean previousIsCallAsync(AbstractInsnNode n) {
         for (AbstractInsnNode insn = n.getPrevious(); insn != null; insn = insn.getPrevious()) {
-            if (insn instanceof LabelNode || insn instanceof LineNumberNode) {
+            if (insn instanceof LabelNode || insn instanceof LineNumberNode || insn instanceof FrameNode ||
+                (insn instanceof TypeInsnNode && insn.getOpcode() == CHECKCAST)) {
                 continue;
             } else if (insn instanceof MethodInsnNode) {
                 if (isAsyncCall((MethodInsnNode) insn)) {

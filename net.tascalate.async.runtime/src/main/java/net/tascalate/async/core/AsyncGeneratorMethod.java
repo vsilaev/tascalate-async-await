@@ -66,10 +66,6 @@ abstract public class AsyncGeneratorMethod<T> extends AbstractAsyncMethod {
             if (success) {
                 generator.end(null);
             }
-            CompletionStage<?> altCompletion = generator.completion();
-            if (altCompletion != future) {
-                AsyncMethodExecutor.await(altCompletion, this);
-            }
         }
     }
     
@@ -80,7 +76,8 @@ abstract public class AsyncGeneratorMethod<T> extends AbstractAsyncMethod {
     abstract protected @suspendable void doRun() throws Throwable;
     
     final boolean checkDone() {
-        if (future.isDone()) {
+        commit(false);
+        if (internalFuture().isActuallyDone()) {
             // If we have synchronous error in generator method
             // (as opposed to asynchronous that is managed by consumerLock
             if (!future.isCancelled() && future.isCompletedExceptionally()) {

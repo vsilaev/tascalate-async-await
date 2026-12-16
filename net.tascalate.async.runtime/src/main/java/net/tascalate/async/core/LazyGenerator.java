@@ -166,15 +166,14 @@ class LazyGenerator<T> extends PendingValuesSequence<CompletionStage<T>>
         owner.future.cancel(true);
         currentDelegate.close();
         end(null);
+        if (done != owner.future) {
+            AsyncMethodExecutor.await(done);
+        }
     }
     
     @Override
     public Scheduler scheduler() {
         return owner.scheduler();
-    }
-    
-    CompletionStage<?> completion() {
-        return done;
     }
 
     CompletionStage<?> completion(UnaryOperator<CompletionStage<?>> mapper) {

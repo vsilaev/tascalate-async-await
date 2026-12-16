@@ -35,9 +35,9 @@ public class AsyncLambda {
     protected AsyncLambda() {}
 
     public static final class Call {
-        final AbstractAsyncMethod owner;
+        final AbstractAsyncMethod<?> owner;
         
-        Call(AbstractAsyncMethod owner) {
+        Call(AbstractAsyncMethod<?> owner) {
             this.owner = owner;
         }
     }

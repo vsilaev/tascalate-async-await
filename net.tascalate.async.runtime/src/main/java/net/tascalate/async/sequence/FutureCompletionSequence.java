@@ -79,7 +79,7 @@ public class FutureCompletionSequence<T, F extends CompletionStage<T>> extends P
     }
     
     @Override
-    protected F takeNext(AbstractAsyncMethod caller) {
+    protected F takeNext(AbstractAsyncMethod<?> caller) {
         while (true) {
             if (inProgress < 0) {
                 // Forcibly closed
@@ -118,7 +118,7 @@ public class FutureCompletionSequence<T, F extends CompletionStage<T>> extends P
     }
 
     @Override
-    protected void close(AbstractAsyncMethod caller) {
+    protected void close(AbstractAsyncMethod<?> caller) {
         inProgress = Integer.MIN_VALUE;
         cancelPolicy.apply(enlistedPromises, pendingPromises);
         enlistedPromises.clear();

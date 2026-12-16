@@ -62,9 +62,8 @@ public final class __ReactorCallContext {
     
     // For single result
     public static <T> Mono<T> __convert(AsyncTaskMethod<T> proto, Mono<T> nil) {
-        Function<Object, AbstractAsyncMethod> deferred = proto.deferred();
+        Function<Object, AbstractAsyncMethod<T>> deferred = proto.deferred();
         return Mono.deferContextual(ctx -> {
-            @SuppressWarnings("unchecked")
             AsyncTaskMethod<T> method = (AsyncTaskMethod<T>)deferred.apply(ctx);
             return ReactorAsyncAwaitBridge.mono(method.future()); 
         });
@@ -72,7 +71,7 @@ public final class __ReactorCallContext {
     
     // For multiple results
     public static <T> Flux<T> __convert(AsyncGeneratorMethod<T> proto, Flux<T> nil) {
-        Function<Object, AbstractAsyncMethod> deferred = proto.deferred();
+        Function<Object, AbstractAsyncMethod<Void>> deferred = proto.deferred();
         return ReactorAsyncAwaitBridge.doCreateFlux((sink, ctx) -> {
             @SuppressWarnings("unchecked")
             AsyncGeneratorMethod<T> method = (AsyncGeneratorMethod<T>)deferred.apply(ctx);

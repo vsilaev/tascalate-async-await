@@ -35,7 +35,7 @@ import net.tascalate.async.Sequence;
 import net.tascalate.async.YieldReply;
 import net.tascalate.async.suspendable;
 
-abstract public class AsyncGeneratorMethod<T> extends AbstractAsyncMethod {
+abstract public class AsyncGeneratorMethod<T> extends AbstractAsyncMethod<Void> {
     // Effectively final, need only for cloning
     /*final*/ 
     private LazyGenerator<T> generator;
@@ -77,7 +77,7 @@ abstract public class AsyncGeneratorMethod<T> extends AbstractAsyncMethod {
     
     final boolean checkDone() {
         commit(false);
-        if (internalFuture().isActuallyDone()) {
+        if (future.isActuallyDone()) {
             // If we have synchronous error in generator method
             // (as opposed to asynchronous that is managed by consumerLock
             if (!future.isCancelled() && future.isCompletedExceptionally()) {

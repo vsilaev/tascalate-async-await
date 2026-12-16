@@ -50,19 +50,19 @@ public final class SequenceAccess {
         return typedSequence.takeNext(param);
     }
     
-    public static @suspendable <T> T nextPendingValue(Sequence<? extends T> sequence, AbstractAsyncMethod caller) {
+    public static @suspendable <T> T nextPendingValue(Sequence<? extends T> sequence, AbstractAsyncMethod<?> caller) {
         PendingValuesSequence<? extends T> typedSequence = 
                 (PendingValuesSequence<? extends T>)sequence;        
         return typedSequence.takeNext(caller);
     }
     
-    public static @suspendable <T> T nextPendingValue(Sequence<? extends T> sequence, Object param, AbstractAsyncMethod caller) {
+    public static @suspendable <T> T nextPendingValue(Sequence<? extends T> sequence, Object param, AbstractAsyncMethod<?> caller) {
         PendingValuesSequence<? extends T> typedSequence = 
                 (PendingValuesSequence<? extends T>)sequence;        
         return typedSequence.takeNext(param, caller);
     }
     
-    public static @suspendable <T> T __next(Sequence<? extends T> sequence, AbstractAsyncMethod caller) {
+    public static @suspendable <T> T __next(Sequence<? extends T> sequence, AbstractAsyncMethod<?> caller) {
         SequenceKind kind = SequenceKind.kindOf(sequence);
         switch (kind) {
             case READY_VALUES_CUSTOMIZABLE:
@@ -80,7 +80,7 @@ public final class SequenceAccess {
         }
     }
     
-    public static @suspendable <T> T __next(CustomizableSequence<? extends T> sequence, Object param, AbstractAsyncMethod caller) {
+    public static @suspendable <T> T __next(CustomizableSequence<? extends T> sequence, Object param, AbstractAsyncMethod<?> caller) {
         SequenceKind kind = SequenceKind.kindOf(sequence);
         switch (kind) {
             case READY_VALUES_CUSTOMIZABLE: 
@@ -100,13 +100,13 @@ public final class SequenceAccess {
         }
     }
     
-    public static @suspendable <T> void closePendingValues(Sequence<? extends T> sequence, AbstractAsyncMethod caller) {
+    public static @suspendable <T> void closePendingValues(Sequence<? extends T> sequence, AbstractAsyncMethod<?> caller) {
         PendingValuesSequence<? extends T> typedSequence = 
                 (PendingValuesSequence<? extends T>)sequence;        
         typedSequence.close(caller);
     }
     
-    public static @suspendable <T> void __close(Sequence<? extends T> sequence, AbstractAsyncMethod caller) {
+    public static @suspendable <T> void __close(Sequence<? extends T> sequence, AbstractAsyncMethod<?> caller) {
         SequenceKind kind = SequenceKind.kindOf(sequence);
         switch (kind) {
             case READY_VALUES_CUSTOMIZABLE:

@@ -57,11 +57,11 @@ public abstract class PendingValuesSequence<T> implements Sequence<T> {
         return iterator(exclusive, null);
     }
     
-    private SequenceIterator<T> iterator(boolean exclusive, AbstractAsyncMethod caller) {
+    private SequenceIterator<T> iterator(boolean exclusive, AbstractAsyncMethod<?> caller) {
         if (exclusive) {
             
             return new SequenceIterator.Closeable<T>() {
-                private AbstractAsyncMethod exactCaller = caller;
+                private AbstractAsyncMethod<?> exactCaller = caller;
                 private boolean advance  = true;
                 private T current = null;
                 
@@ -108,9 +108,9 @@ public abstract class PendingValuesSequence<T> implements Sequence<T> {
     }
     
     abstract 
-    protected @suspendable T takeNext(AbstractAsyncMethod caller);
+    protected @suspendable T takeNext(AbstractAsyncMethod<?> caller);
     
-    protected @suspendable T takeNext(Object param, AbstractAsyncMethod caller) {
+    protected @suspendable T takeNext(Object param, AbstractAsyncMethod<?> caller) {
         throw new UnsupportedOperationException();
     }
     
@@ -118,7 +118,7 @@ public abstract class PendingValuesSequence<T> implements Sequence<T> {
     public @suspendable void close();
     
     abstract 
-    protected @suspendable void close(AbstractAsyncMethod caller);
+    protected @suspendable void close(AbstractAsyncMethod<?> caller);
     
     @SuppressWarnings("unchecked")
     public static <T> PendingValuesSequence<T> empty() {
@@ -166,7 +166,7 @@ public abstract class PendingValuesSequence<T> implements Sequence<T> {
         }
 
         @Override
-        protected CompletionStage<Object> takeNext(AbstractAsyncMethod caller) {
+        protected CompletionStage<Object> takeNext(AbstractAsyncMethod<?> caller) {
             return null;
         }
 
@@ -181,7 +181,7 @@ public abstract class PendingValuesSequence<T> implements Sequence<T> {
         }
 
         @Override
-        protected void close(AbstractAsyncMethod caller) {
+        protected void close(AbstractAsyncMethod<?> caller) {
         }
         
     };

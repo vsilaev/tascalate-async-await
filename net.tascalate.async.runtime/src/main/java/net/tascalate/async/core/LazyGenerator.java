@@ -86,12 +86,12 @@ class LazyGenerator<T> extends PendingValuesSequence<CompletionStage<T>>
     }
     
     @Override
-    protected @suspendable CompletionStage<T> takeNext(AbstractAsyncMethod caller) {
+    protected @suspendable CompletionStage<T> takeNext(AbstractAsyncMethod<?> caller) {
         return takeNext(NO_PARAM , caller);
     }
     
     @Override
-    protected @suspendable CompletionStage<T> takeNext(Object param, AbstractAsyncMethod caller) {
+    protected @suspendable CompletionStage<T> takeNext(Object param, AbstractAsyncMethod<?> caller) {
         // Loop to replace tail recursion - BEGIN
         while (true) {
             if (owner.checkDone()) {
@@ -167,7 +167,7 @@ class LazyGenerator<T> extends PendingValuesSequence<CompletionStage<T>>
     }
 
     @Override
-    protected void close(AbstractAsyncMethod caller) {
+    protected void close(AbstractAsyncMethod<?> caller) {
         owner.future.cancel(true);
         currentDelegate.close();
         end(null);
@@ -224,7 +224,7 @@ class LazyGenerator<T> extends PendingValuesSequence<CompletionStage<T>>
         }
     }
     
-    private @suspendable void acquireConsumerLock(AbstractAsyncMethod caller) {
+    private @suspendable void acquireConsumerLock(AbstractAsyncMethod<?> caller) {
         // When next() is called for first time
         // then consumerLock is NULL
         CompletableFuture<?> currentLock = consumerLock;
@@ -281,7 +281,7 @@ class LazyGenerator<T> extends PendingValuesSequence<CompletionStage<T>>
         }
         
         @suspendable 
-        static <T> FutureResult<T> of(CompletionStage<? extends T> future, AbstractAsyncMethod caller) {
+        static <T> FutureResult<T> of(CompletionStage<? extends T> future, AbstractAsyncMethod<?> caller) {
             if (null == future) {
                 @SuppressWarnings("unchecked")
                 FutureResult<T> empty = (FutureResult<T>)EMPTY;

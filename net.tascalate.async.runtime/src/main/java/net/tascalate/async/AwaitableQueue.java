@@ -39,7 +39,7 @@ final class AwaitableQueue<T> {
     AwaitableQueue() {
     }
     
-    @suspendable void await(AbstractAsyncMethod owner) {
+    @suspendable void await(AbstractAsyncMethod<?> owner) {
         AsyncMethodExecutor.await(currentAwaitingSignal, owner);
     }
     

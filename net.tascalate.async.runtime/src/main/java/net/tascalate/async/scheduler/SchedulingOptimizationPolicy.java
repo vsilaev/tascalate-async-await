@@ -21,9 +21,13 @@ public enum SchedulingOptimizationPolicy implements Predicate<Set<SchedulingHint
         }
     },
     
-    UNLESS_INITIAL_START(ByMethodCondition.INITIAL_START.unlessSelf()),
+    UNLESS_METHOD_ENTER(ByMethodCondition.METHOD_ENTER.unlessSelf()),
     
     UNLESS_BLOCKING_CALL(ByMethodCondition.BLOCKING_CALL.unlessSelf()),
+    
+    UNLESS_METHOD_EXIT(ByMethodCondition.METHOD_EXIT.unlessSelf()),
+    
+    UNLESS_METHOD_BOUNDARIES(SchedulingHint.unlessAny(ByMethodCondition.METHOD_ENTER, ByMethodCondition.METHOD_EXIT)),
     
     CONSERVATIVE(SchedulingHint.unlessAny(ByMethodCondition.values()));
 

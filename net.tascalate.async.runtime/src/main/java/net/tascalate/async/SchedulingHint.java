@@ -112,8 +112,9 @@ public interface SchedulingHint {
      */
     enum ByMethodCondition implements SchedulingHint {
         /** The first entry into the continuation, as opposed to any resume. */
-        INITIAL_START,
+        METHOD_ENTER,
         /** The body performs a call that may block the executing thread. */
-        BLOCKING_CALL
+        BLOCKING_CALL,
+        METHOD_EXIT
     }
 }

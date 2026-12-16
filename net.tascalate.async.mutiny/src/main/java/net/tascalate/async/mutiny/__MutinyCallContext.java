@@ -60,19 +60,18 @@ public final class __MutinyCallContext {
     
     // For single result
     public static <T> Uni<T> __convert(AsyncTaskMethod<T> proto, Uni<T> nil) {
-        Function<Object, AbstractAsyncMethod> deferred = proto.deferred();
+        Function<Object, AbstractAsyncMethod<T>> deferred = proto.deferred();
         return Uni.createFrom().context(ctx -> {
-            @SuppressWarnings("unchecked")
             AsyncTaskMethod<T> method = (AsyncTaskMethod<T>)deferred.apply(ctx);
             return MutinyAsyncAwaitBridge.uni(method.future());
         });
     }
     
     // For multiple results
+    @SuppressWarnings("unchecked")
     public static <T> Multi<T> __convert(AsyncGeneratorMethod<T> proto, Multi<T> nil) {
-        Function<Object, AbstractAsyncMethod> deferred = proto.deferred();
+        Function<Object, AbstractAsyncMethod<Void>> deferred = proto.deferred();
         return MutinyAsyncAwaitBridge.doCreateMulti((sink, ctx) -> {
-            @SuppressWarnings("unchecked")
             AsyncGeneratorMethod<T> method = (AsyncGeneratorMethod<T>)deferred.apply(ctx);
             return method.generator().lazyFetch(sink::emit);
         }, false);

@@ -39,31 +39,31 @@ public class InternalCallContext {
     private InternalCallContext() {}
     
     public static Scheduler scheduler(boolean asyncCallMustBeAvailable) {
-        AbstractAsyncMethod asyncMethod = asyncMethod(asyncCallMustBeAvailable);
+        AbstractAsyncMethod<?> asyncMethod = asyncMethod(asyncCallMustBeAvailable);
         return asyncMethod != null ? scheduler(asyncMethod) : null;
     }
     
-    public static Scheduler scheduler(AbstractAsyncMethod asyncMethod) {
+    public static Scheduler scheduler(AbstractAsyncMethod<?> asyncMethod) {
         Objects.requireNonNull(asyncMethod, "asyncMehtod must not be null");
         return asyncMethod.scheduler();
     }
     
     public static boolean interrupted(boolean asyncCallMustBeAvailable) {
-        AbstractAsyncMethod asyncMethod = asyncMethod(asyncCallMustBeAvailable);
+        AbstractAsyncMethod<?> asyncMethod = asyncMethod(asyncCallMustBeAvailable);
         return asyncMethod != null && interrupted(asyncMethod);
     }
     
-    public static boolean interrupted(AbstractAsyncMethod asyncMethod) {
+    public static boolean interrupted(AbstractAsyncMethod<?> asyncMethod) {
         Objects.requireNonNull(asyncMethod, "asyncMehtod must not be null");
         return asyncMethod.interrupted();
     }
     
     public static Object extensionContext(boolean asyncCallMustBeAvailable) {
-        AbstractAsyncMethod asyncMethod = asyncMethod(asyncCallMustBeAvailable);
+        AbstractAsyncMethod<?> asyncMethod = asyncMethod(asyncCallMustBeAvailable);
         return asyncMethod != null ? extensionContext(asyncMethod) : null;
     }
     
-    public static Object extensionContext(AbstractAsyncMethod asyncMethod) {
+    public static Object extensionContext(AbstractAsyncMethod<?> asyncMethod) {
         Objects.requireNonNull(asyncMethod, "asyncMehtod must not be null");
         return asyncMethod.extensionContext();
     }
@@ -78,14 +78,14 @@ public class InternalCallContext {
         }
     }
     
-    public static AbstractAsyncMethod asyncMethod() {
+    public static AbstractAsyncMethod<?> asyncMethod() {
         return asyncMethod(true);
     }
     
-    private static AbstractAsyncMethod asyncMethod(boolean mustBeAvailable) {
+    private static AbstractAsyncMethod<?> asyncMethod(boolean mustBeAvailable) {
         Runnable result = CURRENT_ASYNC_CALL.value();
         if (result instanceof AbstractAsyncMethod) {
-            return (AbstractAsyncMethod)result;
+            return (AbstractAsyncMethod<?>)result;
         } else if (mustBeAvailable) {
             throw new InvalidCallContextException(
                 "Current runnable is not " + AbstractAsyncMethod.class.getName() + " - are your classes instrumented for javaflow?"

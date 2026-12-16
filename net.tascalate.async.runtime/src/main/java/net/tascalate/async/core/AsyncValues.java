@@ -49,11 +49,11 @@ class AsyncValues<T> implements AsyncGenerator.Values<T> {
         return iterator(exclusive, null);
     }
 
-    SequenceIterator<T> iterator(boolean exclusive, AbstractAsyncMethod caller) {
+    SequenceIterator<T> iterator(boolean exclusive, AbstractAsyncMethod<?> caller) {
         SequenceIterator<CompletionStage<T>> original = owner.iterator(exclusive);
         return new SequenceIterator.Closeable<T>() {
             
-            AbstractAsyncMethod exactCaller = exclusive ? caller : null;
+            AbstractAsyncMethod<?> exactCaller = exclusive ? caller : null;
             
             @Override
             public T next() {

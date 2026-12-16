@@ -30,7 +30,7 @@ import java.util.concurrent.CompletionStage;
 import net.tascalate.async.Scheduler;
 import net.tascalate.async.suspendable;
 
-abstract public class AsyncTaskMethod<T> extends AbstractAsyncMethod {
+abstract public class AsyncTaskMethod<T> extends AbstractAsyncMethod<T> {
 
     protected AsyncTaskMethod(Scheduler scheduler) {
         super(scheduler);
@@ -49,15 +49,12 @@ abstract public class AsyncTaskMethod<T> extends AbstractAsyncMethod {
     
     @Override
     public final AsyncTaskMethod<T> clone() {
-        @SuppressWarnings("unchecked")
         AsyncTaskMethod<T> result = (AsyncTaskMethod<T>)super.clone();
         return result;
     }
     
     public final CompletableFuture<T> future() {
-        @SuppressWarnings("unchecked")
-        CompletableFuture<T> typedFuture = (CompletableFuture<T>)future;
-        return typedFuture;
+        return future;
     }
 
     abstract protected @suspendable void doRun() throws Throwable;

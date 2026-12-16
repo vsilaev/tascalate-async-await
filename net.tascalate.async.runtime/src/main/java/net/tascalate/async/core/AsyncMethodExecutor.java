@@ -25,8 +25,6 @@
 package net.tascalate.async.core;
 
 import java.lang.invoke.MethodHandles;
-import java.util.Collections;
-import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
@@ -40,7 +38,6 @@ import org.slf4j.LoggerFactory;
 import net.tascalate.async.AsyncLambda;
 import net.tascalate.async.InvalidCallContextException;
 import net.tascalate.async.Scheduler;
-import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.__AsyncLambda;
 import net.tascalate.async.suspendable;
 import net.tascalate.async.spi.MethodDefinition;
@@ -58,23 +55,20 @@ public class AsyncMethodExecutor {
     /**
      * Execute the {@link AbstractAsyncMethod}.
      */
-    public static void execute(AbstractAsyncMethod asyncMethod) {
+    public static void execute(AbstractAsyncMethod<?> asyncMethod) {
         INSTANCE.executeTask(asyncMethod);
     }
 
     /**
      */
-    protected void executeTask(AbstractAsyncMethod asyncMethod) {
+    protected void executeTask(AbstractAsyncMethod<?> asyncMethod) {
         // Create the initial Continuation
         log.debug("Starting suspended Continuation");
         Continuation continuation = Continuation.startSuspendedWith(asyncMethod, true);
         // Start it
         ContinuationResumer<?, Throwable> originalInvoker = new ContinuationResumer<>(continuation, asyncMethod);
         originalInvoker.setup(null, null);
-        asyncMethod.createResumeHandler(
-            originalInvoker, 
-            asyncMethod.isBlocking() ? BLOCKING_METHOD_START : NON_BLOCKING_METHOD_START
-        ).run();
+        asyncMethod.createResumeHandler(originalInvoker).run();
     }
 
     /**
@@ -107,10 +101,10 @@ public class AsyncMethodExecutor {
         SuspendParams<R> suspendParams = (SuspendParams<R>)continuation.value();
         
         CompletionStage<R> future = suspendParams.future;
-        AbstractAsyncMethod suspendedMethod = suspendParams.suspendedMethod;
+        AbstractAsyncMethod<?> suspendedMethod = suspendParams.suspendedMethod;
         
         ContinuationResumer<? super R, Throwable> originalResumer = new ContinuationResumer<>(continuation, suspendedMethod);
-        Runnable wrappedResumer = suspendedMethod.createResumeHandler(originalResumer, resumeMethodHints(suspendedMethod));
+        Runnable wrappedResumer = suspendedMethod.createResumeHandler(originalResumer);
         // Setup future and give it a chance to continue the Continuation
         try {
             future.whenComplete((r, e) -> {
@@ -125,7 +119,7 @@ public class AsyncMethodExecutor {
 
     /**
      */
-    public @suspendable static <R, E extends Throwable> R await(CompletionStage<R> future, AbstractAsyncMethod currentMethod) throws E {
+    public @suspendable static <R, E extends Throwable> R await(CompletionStage<R> future, AbstractAsyncMethod<?> currentMethod) throws E {
         return INSTANCE.awaitTask(future, currentMethod);
     }
     
@@ -135,7 +129,7 @@ public class AsyncMethodExecutor {
 
     /**
      */
-    protected @suspendable <R, E extends Throwable> R awaitTask(CompletionStage<R> future, AbstractAsyncMethod currentMethod) throws E {
+    protected @suspendable <R, E extends Throwable> R awaitTask(CompletionStage<R> future, AbstractAsyncMethod<?> currentMethod) throws E {
         // Blocking is available - resume() method is being called
     	
         // If promise is already resolved don't suspend
@@ -199,7 +193,7 @@ public class AsyncMethodExecutor {
             return explicitScheduler;
         }
         if (null != asyncLambdaCall) {
-            AbstractAsyncMethod outerMethod =__AsyncLambda.ownerOf(asyncLambdaCall);
+            AbstractAsyncMethod<?> outerMethod =__AsyncLambda.ownerOf(asyncLambdaCall);
             if (null != outerMethod) {
                 return outerMethod.scheduler();
             } else {
@@ -238,10 +232,10 @@ public class AsyncMethodExecutor {
     }
 
     static class SuspendParams<R> {
-        final AbstractAsyncMethod suspendedMethod;
+        final AbstractAsyncMethod<?> suspendedMethod;
         final CompletionStage<R> future;
         
-        SuspendParams(AbstractAsyncMethod suspendedMethod, CompletionStage<R> future) {
+        SuspendParams(AbstractAsyncMethod<?> suspendedMethod, CompletionStage<R> future) {
             this.suspendedMethod = suspendedMethod;
             this.future = future;
         }
@@ -292,12 +286,12 @@ public class AsyncMethodExecutor {
     
     class ContinuationResumer<R, E extends Throwable> implements Runnable {
         private final Continuation continuation;
-        private final AbstractAsyncMethod call;
+        private final AbstractAsyncMethod<?> call;
         private final Runnable contextualRunnable;
         
         private R result;
         private E error;
-        ContinuationResumer(Continuation continuation, AbstractAsyncMethod call) {
+        ContinuationResumer(Continuation continuation, AbstractAsyncMethod<?> call) {
             this.continuation = continuation;
             this.call = call;
             this.contextualRunnable = this::doRun;
@@ -327,25 +321,9 @@ public class AsyncMethodExecutor {
                 }
             }
             if (!resumed) {
-                call.commit(true);
+                call.createResumeHandler(() -> call.commit(true), true)
+                    .run(); 
             }
         }
     }
-    
-    private static Set<SchedulingHint> resumeMethodHints(AbstractAsyncMethod method) {
-        return method.isBlocking() ? BLOCKING_METHOD_RESUME : NON_BLOCKING_METHOD_RESUME;
-    }
-    
-    private final static Set<SchedulingHint> NON_BLOCKING_METHOD_START = 
-        SchedulingHint.ByMethodCondition.INITIAL_START.self();
-    
-    private final static Set<SchedulingHint> BLOCKING_METHOD_START = 
-        SchedulingHint.ByMethodCondition.BLOCKING_CALL.and(
-        SchedulingHint.ByMethodCondition.INITIAL_START);
-    
-    private final static Set<SchedulingHint> NON_BLOCKING_METHOD_RESUME = 
-        Collections.emptySet();
-    
-    private final static Set<SchedulingHint> BLOCKING_METHOD_RESUME = 
-        SchedulingHint.ByMethodCondition.BLOCKING_CALL.self();
 }

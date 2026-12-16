@@ -69,7 +69,7 @@ abstract public class AbstractAsyncMethod<T> extends StackOwner implements Runna
     /*final*/ 
     ResultPromise<T> future;
     
-    private final Scheduler scheduler;
+    final Scheduler scheduler; 
     private final boolean isCancellable;
     
     private volatile State state = State.INITIAL;
@@ -266,7 +266,11 @@ abstract public class AbstractAsyncMethod<T> extends StackOwner implements Runna
         }
     }
     
-    final void cancelAwaitUnconditionally(PhaseCancellation<?> phaseCancellation) {
+    void cancelCurrentAwaitUnconditionally() {
+        cancelAwaitUnconditionally(phaseCancellation);
+    }
+    
+    private void cancelAwaitUnconditionally(PhaseCancellation<?> phaseCancellation) {
         // No longer need reference
         this.phaseCancellation = null;
         if (null != phaseCancellation) {
@@ -321,14 +325,14 @@ abstract public class AbstractAsyncMethod<T> extends StackOwner implements Runna
         stackRecorder = value;
     }
     
-    private static abstract class Outcome<T> implements Runnable {
+    static abstract class Outcome<T> implements Runnable {
         protected final ResultPromise<T> future;
         protected Outcome(ResultPromise<T> future) {
             this.future = future;
         }
     }
 
-    private static final class SuccessCommit<T> extends Outcome<T> {
+    static final class SuccessCommit<T> extends Outcome<T> {
         final T value;
         
         SuccessCommit(ResultPromise<T> future, T value) {
@@ -341,7 +345,7 @@ abstract public class AbstractAsyncMethod<T> extends StackOwner implements Runna
         }
     }
 
-    private static final class FailureCommit<T> extends Outcome<T> {
+    static final class FailureCommit<T> extends Outcome<T> {
         final Throwable error;
         
         FailureCommit(ResultPromise<T> future, Throwable error) { 
@@ -355,7 +359,7 @@ abstract public class AbstractAsyncMethod<T> extends StackOwner implements Runna
         }
     }
 
-    private static final class CancellationCommit<T> extends Outcome<T> {
+    static final class CancellationCommit<T> extends Outcome<T> {
         private final boolean mayInterruptIfRunning;
         
         CancellationCommit(ResultPromise<T> future, boolean mayInterruptIfRunning) { 
@@ -370,7 +374,7 @@ abstract public class AbstractAsyncMethod<T> extends StackOwner implements Runna
     }
 
     /** Slot marker: claimed for application, but retains the outcome kind + payload. */
-    private static final class Applied<T> implements Runnable {
+    static final class Applied<T> implements Runnable {
         final Outcome<T> outcome;
         Applied(Outcome<T> outcome) { 
             this.outcome = outcome; 
@@ -383,7 +387,7 @@ abstract public class AbstractAsyncMethod<T> extends StackOwner implements Runna
     }
 
     @SuppressWarnings("unchecked")
-    private Outcome<T> outcome() {
+    Outcome<T> outcome() {
         Runnable c = commit;
         if (c instanceof Applied) {
             return ((Applied<T>)c).outcome;
@@ -432,8 +436,8 @@ abstract public class AbstractAsyncMethod<T> extends StackOwner implements Runna
             return false; // already Applied (in progress) — not an error
         }
     }
-    
-    final static class ResultPromise<T> extends RestrictedCompletableFuture<T> 
+
+    static final class ResultPromise<T> extends RestrictedCompletableFuture<T> 
                                         implements AsyncResult<T> {
         
         private final AbstractAsyncMethod<T> owner;
@@ -547,7 +551,7 @@ abstract public class AbstractAsyncMethod<T> extends StackOwner implements Runna
             }
             boolean justCompleted = !isDone() && owner.cancellation(true);
             if (justCompleted) { 
-                owner.cancelAwaitUnconditionally(owner.phaseCancellation);
+                owner.cancelCurrentAwaitUnconditionally();
                 return true;
             } else {
                 // This is a part of the finally phase: result is either set, or exception is thrown, or generator ran over

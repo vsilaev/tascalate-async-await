@@ -266,7 +266,7 @@ abstract public class AbstractAsyncMethod<T> extends StackOwner implements Runna
         }
     }
     
-    void cancelCurrentAwaitUnconditionally() {
+    void cancelAwaitUnconditionally() {
         cancelAwaitUnconditionally(phaseCancellation);
     }
     
@@ -551,7 +551,7 @@ abstract public class AbstractAsyncMethod<T> extends StackOwner implements Runna
             }
             boolean justCompleted = !isDone() && owner.cancellation(true);
             if (justCompleted) { 
-                owner.cancelCurrentAwaitUnconditionally();
+                owner.cancelAwaitUnconditionally();
                 return true;
             } else {
                 // This is a part of the finally phase: result is either set, or exception is thrown, or generator ran over

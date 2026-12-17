@@ -2,6 +2,14 @@
 
 ![Tascalate Logo](https://raw.githubusercontent.com/vsilaev/tascalate-async-await/refs/heads/master/logo_wide_dark.svg#gh-dark-mode-only)
 ![Tascalate Logo](https://raw.githubusercontent.com/vsilaev/tascalate-async-await/refs/heads/master/logo_wide_light.svg#gh-light-mode-only)
+
+
+> [!IMPORTANT]
+> ## 🚀 Tascalate Async Await 2.0 is out! The Execution Model, Refined.
+> Version 2.0 introduces a radically reworked execution model that strictly defers physical commits to eliminate same-thread nesting hazards, utilizes zero-overhead scheduling hints to slash context-switching, and natively bridges imperative `async`/`await` with Reactor and Mutiny contexts. 
+> 
+> 📝 *I am currently writing the comprehensive documentation to match the depth of this release. The code and examples are fully updated and ready for production use today.*
+
 # Why async-await?
 Asynchronous programming has been a reliable method for developing high-performance applications that fully utilize multiprocessor architectures. This approach typically involves assigning sub-tasks to separate threads, allowing the main thread to remain unblocked and improving overall performance. Typically, these sub-tasks fall into two categories: compute-bound operations or I/O-bound operations. Compute-bound operations involve performing calculations on a separate thread, allowing the main thread to continue its execution. On the other hand, I/O-bound operations relate to external tasks, such as reading files or initiating network communication, that don't necessarily require blocking a thread while they progress.
 

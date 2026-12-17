@@ -27,7 +27,11 @@ package net.tascalate.async.spi;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.BiFunction;
 
 import net.tascalate.async.AsyncGenerator;
@@ -65,32 +69,103 @@ public class DefaultAsyncFinalizer implements AsyncFinalizer<CompletionStage<?>,
         return INSTANCE;
     }
     
-    static class FinalizerFuture <T> extends RestrictedCompletableFuture<T> {
-        private static final AtomicIntegerFieldUpdater<FinalizerFuture<?>> WAS_CANCELLED_UPDATER =
-                AtomicIntegerFieldUpdater.newUpdater(cast(FinalizerFuture.class), "wasCancelled");
+    static class FinalizerFuture<T> extends RestrictedCompletableFuture<T> {
         
+        private static final AtomicIntegerFieldUpdater<FinalizerFuture<?>> CANCEL_STATE_UPDATER =
+                AtomicIntegerFieldUpdater.newUpdater(cast(FinalizerFuture.class), "cancelState");
+
+        private static final int OPEN             = 0;
+        private static final int CANCEL_REQUESTED = 1;
+        private static final int CANCEL_APPLIED   = 2;
+
         private final CompletionStage<?> cancellationTarget;
-        private volatile int wasCancelled = 0;
-        
+        private volatile int cancelState = OPEN;
+
         private FinalizerFuture(CompletionStage<?> cancellationTarget) {
             this.cancellationTarget = cancellationTarget;
         }
-        
-        boolean delayedCancel(boolean mayInterruptIfRunning) {
-            if (wasCancelled > 0) {
-                return super.cancel(mayInterruptIfRunning);
-            } else {
-                return false;
-            }
-        }
-        
+
         @Override
         public boolean cancel(boolean mayInterruptIfRunning) {
-            if (WAS_CANCELLED_UPDATER.compareAndSet(this,  0,  1)) {
+            if (super.isDone()) {
+                return false;
+            }
+            if (CANCEL_STATE_UPDATER.compareAndSet(this, OPEN, CANCEL_REQUESTED)) {
+                // deliver upstream NOW; only our own completion is deferred
                 CompletionStageHelper.cancelCompletionStage(cancellationTarget, mayInterruptIfRunning);
                 return true;
-            } else {
-                return false;
+            }
+            return false;
+        }
+
+        boolean delayedCancel(boolean mayInterruptIfRunning) {
+            if (CANCEL_STATE_UPDATER.compareAndSet(this, CANCEL_REQUESTED, CANCEL_APPLIED)) {
+                return super.cancel(mayInterruptIfRunning);
+            }
+            return false; // never requested, or already applied
+        }
+
+        @Override 
+        public boolean isDone() {
+            return super.isDone() || cancelState != OPEN;
+        }
+
+        @Override 
+        public boolean isCancelled() {
+            return super.isCancelled() || cancelState != OPEN;
+        }
+        
+        @Override 
+        public boolean isCompletedExceptionally() {
+            return super.isCompletedExceptionally() || cancelState != OPEN;
+        }
+
+        @Override
+        public T get() throws InterruptedException, ExecutionException {
+            if (!super.isDone() && cancelState != OPEN) {
+                throw new CancellationException();
+            }
+            return super.get();
+        }
+
+        @Override
+        public T join() {
+            if (!super.isDone() && cancelState != OPEN) {
+                throw new CancellationException();
+            }
+            return super.join();
+        }
+
+        @Override
+        public T getNow(T valueIfAbsent) {
+            if (super.isDone())  {
+                return super.getNow(valueIfAbsent);
+            }
+            
+            if (cancelState != OPEN) {
+                throw new CancellationException();
+            }
+            return valueIfAbsent;
+        }
+
+        @Override
+        public T get(long timeout, TimeUnit unit) throws InterruptedException, ExecutionException, TimeoutException {
+            long deadline = System.nanoTime() + unit.toNanos(timeout);
+            for (;;) {
+                if (super.isDone()) {
+                    return super.get();
+                }
+                if (cancelState != OPEN) {
+                    throw new CancellationException();
+                }
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) {
+                    throw new TimeoutException();
+                }
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
+                }
+                LockSupport.parkNanos(Math.min(remaining, 1_000_000L));
             }
         }
     }

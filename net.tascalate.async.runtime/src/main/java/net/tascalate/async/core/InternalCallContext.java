@@ -33,13 +33,14 @@ import net.tascalate.async.Scheduler;
 import net.tascalate.async.spi.ThreadVar;
 
 public class InternalCallContext {
-    
+
+    private static final boolean CHECK_THREAD = Boolean.getBoolean("net.tascalate.async.check-thread"); 
     private static final ThreadVar<AbstractAsyncMethod<?>> CURRENT_ASYNC_CALL = new ThreadVar<>("<current-async-call>");
     
     private InternalCallContext() {}
     
     static void runAsyncMethod(AbstractAsyncMethod<?> call, Runnable code) {
-        if (AsyncMethodHolder.tryRunAsyncMethod(call, code)) {
+        if (CHECK_THREAD && AsyncMethodHolder.tryRunAsyncMethod(call, code)) {
             return;
         } else {
             CURRENT_ASYNC_CALL.runWith(call, code);
@@ -92,7 +93,7 @@ public class InternalCallContext {
     
     private static AbstractAsyncMethod<?> asyncMethod(boolean mustBeAvailable) {
         AbstractAsyncMethod<?> result;
-        AsyncMethodHolder byThread = AsyncMethodHolder.current();
+        AsyncMethodHolder byThread = CHECK_THREAD ? AsyncMethodHolder.current() : null;
         if (null != byThread) {
             result = byThread.asyncMethod;
         } else {

@@ -30,7 +30,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.function.Function;
 
-public class ExecutorThreadOwnership implements Thread.UncaughtExceptionHandler {
+import net.tascalate.async.core.AsyncMethodHolder;
+
+public final class ExecutorThreadOwnership 
+             extends AsyncMethodHolder 
+             implements Thread.UncaughtExceptionHandler {
 
     private final ExecutorService owner;
     private final Thread.UncaughtExceptionHandler defaultExceptionHandler;
@@ -60,7 +64,6 @@ public class ExecutorThreadOwnership implements Thread.UncaughtExceptionHandler 
             return false;
         }
     }
-    
 
     @Override
     public void uncaughtException(Thread t, Throwable e) {

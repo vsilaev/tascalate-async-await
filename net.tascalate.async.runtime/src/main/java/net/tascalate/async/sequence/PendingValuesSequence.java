@@ -38,7 +38,9 @@ import net.tascalate.async.suspendable;
 import net.tascalate.async.core.AbstractAsyncMethod;
 import net.tascalate.async.core.InternalCallContext;
 
-public abstract class PendingValuesSequence<T> implements Sequence<T> {
+public abstract class PendingValuesSequence<T>
+                extends PendingIteratorSource<T>
+                implements Sequence<T> {
     
     @Override
     public SequenceKind kind() {
@@ -57,11 +59,14 @@ public abstract class PendingValuesSequence<T> implements Sequence<T> {
         return iterator(exclusive, null);
     }
     
-    private SequenceIterator<T> iterator(boolean exclusive, AbstractAsyncMethod<?> caller) {
+    @Override
+    protected SequenceIterator<T> iterator(boolean exclusive, AbstractAsyncMethod<?> caller) {
         if (exclusive) {
             
             return new SequenceIterator.Closeable<T>() {
-                private AbstractAsyncMethod<?> exactCaller = caller;
+                
+                private AbstractAsyncMethod<?> exactCaller = exclusive ? caller : null;
+                
                 private boolean advance  = true;
                 private T current = null;
                 
@@ -81,6 +86,7 @@ public abstract class PendingValuesSequence<T> implements Sequence<T> {
                     return current;
                 }
 
+                @Override
                 public void close() {
                     current = null;
                     advance = false;
@@ -89,7 +95,7 @@ public abstract class PendingValuesSequence<T> implements Sequence<T> {
                 
                 protected @suspendable void advanceIfNecessary() {
                     if (advance) {
-                        if (null == exactCaller) {
+                        if (null == exactCaller && exclusive) {
                             exactCaller = InternalCallContext.asyncMethod();
                         }
                         current = PendingValuesSequence.this.takeNext(exactCaller);
@@ -114,8 +120,11 @@ public abstract class PendingValuesSequence<T> implements Sequence<T> {
         throw new UnsupportedOperationException();
     }
     
-    abstract
-    public @suspendable void close();
+
+    @Override
+    public void close() {
+        close(null);
+    }
     
     abstract 
     protected @suspendable void close(AbstractAsyncMethod<?> caller);

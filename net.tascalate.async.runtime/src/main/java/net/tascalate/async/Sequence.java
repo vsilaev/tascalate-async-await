@@ -35,7 +35,7 @@ import net.tascalate.async.sequence.ReadyValuesSequence;
 public interface Sequence<T> extends Iterable<T>, AutoCloseable {
     @suspendable T next();
     
-    void close();
+    @suspendable void close();
     
     default <D> D as(Function<? super Sequence<T>, ? extends D> decoratorFactory) {
         return decoratorFactory.apply(this);
@@ -103,7 +103,7 @@ public interface Sequence<T> extends Iterable<T>, AutoCloseable {
     }
     
     public static <T> ReadyValuesSequence<T> of(T value) {
-        return of(Stream.of(value));
+        return OrderedSequence.just(value);
     }
     
     @SafeVarargs

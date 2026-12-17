@@ -208,8 +208,8 @@ public class AsyncMethodExecutor {
             @SuppressWarnings("unchecked")
             Future<R> future = (Future<R>)stage;
             
-            boolean done = future instanceof AbstractAsyncMethod.ResultPromise
-                           ? ((AbstractAsyncMethod.ResultPromise<?>)future).isActuallyDone()
+            boolean done = future instanceof ResultPromise
+                           ? ((ResultPromise<?>)future).isActuallyDone()
                            : future.isDone();
             
             if (done) {
@@ -304,7 +304,7 @@ public class AsyncMethodExecutor {
         
         @Override
         public void run() {
-            InternalCallContext.CURRENT_ASYNC_CALL.runWith(call, contextualRunnable);
+            InternalCallContext.runAsyncMethod(call, contextualRunnable);
         }
         
         void doRun() {

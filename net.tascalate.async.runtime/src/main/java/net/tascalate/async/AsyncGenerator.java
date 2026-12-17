@@ -53,7 +53,7 @@ public interface AsyncGenerator<T> extends CustomizableSequence<CompletionStage<
         SequenceIterator<T> iterator(boolean exclusive);
         
         @Override
-        void close();
+        @suspendable void close();
     }
 
     public static final class Sink<T> extends AsyncGeneratorSinkBase<T> {
@@ -94,12 +94,12 @@ public interface AsyncGenerator<T> extends CustomizableSequence<CompletionStage<
         return (AsyncYield<T>)AsyncYield.INSTANCE;
     }
     
-    public static <T> Sequence<CompletionStage<T>> from(T readyValue) {
+    public static <T> ReadyValuesSequence<CompletionStage<T>> from(T readyValue) {
         return Sequence.just(CompletableFuture.completedFuture(readyValue));
     }
     
     @SafeVarargs
-    public static <T> Sequence<CompletionStage<T>> from(T... readyValues) {
+    public static <T> ReadyValuesSequence<CompletionStage<T>> from(T... readyValues) {
         int size = readyValues == null ? 0 : readyValues.length;
         switch (size) {
             case 0: return Sequence.empty();
@@ -239,6 +239,4 @@ public interface AsyncGenerator<T> extends CustomizableSequence<CompletionStage<
             }
         };
     }
-    
-
 }

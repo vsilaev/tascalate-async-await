@@ -51,7 +51,7 @@ public class OrderedSequence<T> extends ReadyValuesSequence<T> {
     };
 
     private final Iterator<? extends T> delegate;
-    private volatile boolean closed = false; 
+    private boolean closed = false; 
     
     protected OrderedSequence(Iterator<? extends T> delegate) {
         this.delegate  = delegate;
@@ -80,7 +80,7 @@ public class OrderedSequence<T> extends ReadyValuesSequence<T> {
     }
 
     @Override
-    public void close() {
+    protected void doClose() {
         closed = true;
     }    
     

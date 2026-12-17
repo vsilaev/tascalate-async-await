@@ -53,17 +53,23 @@ public abstract class ReadyValuesSequence<T> implements Sequence<T> {
     protected T takeNext(Object param) {
         throw new UnsupportedOperationException();
     }
+
+    @Override
+    public void close() {
+        doClose();
+    }
+
+    abstract protected void doClose();
     
     @SuppressWarnings("unchecked")
     public static <T> ReadyValuesSequence<T> empty() {
         return (ReadyValuesSequence<T>)EMPTY_SEQUENCE;
     }
     
-    
     public static <T> ReadyValuesSequence<T> just(T value) {
         return new ReadyValuesSequence<T>() {
             
-            private volatile boolean closed = false;
+            private boolean closed = false;
 
             @Override
             public SequenceKind kind() {
@@ -80,7 +86,7 @@ public abstract class ReadyValuesSequence<T> implements Sequence<T> {
             }
 
             @Override
-            public void close() {
+            protected void doClose() {
                 closed = true;
             }
             
@@ -100,6 +106,7 @@ public abstract class ReadyValuesSequence<T> implements Sequence<T> {
                         return value;
                     }
 
+                    @Override
                     public void close() {
                         closed = true;
                     }
@@ -133,7 +140,7 @@ public abstract class ReadyValuesSequence<T> implements Sequence<T> {
         }
 
         @Override
-        public void close() {
+        protected void doClose() {
 
         }
         

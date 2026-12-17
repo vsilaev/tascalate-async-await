@@ -40,7 +40,7 @@ import net.tascalate.async.core.AbstractAsyncMethod;
 import net.tascalate.async.core.AsyncMethodExecutor;
 import net.tascalate.async.util.TypeUtil;
 
-public class FutureCompletionSequence<T, F extends CompletionStage<T>> extends PendingValuesSequence<F> {
+public class FutureCompletionSequence<T, F extends CompletionStage<T>> extends PendingValuesSequence<F> { 
     
     private static final AtomicIntegerFieldUpdater<FutureCompletionSequence<?, ?>> IN_PROGRESS_UPDATER = 
             AtomicIntegerFieldUpdater.newUpdater(TypeUtil.cast(FutureCompletionSequence.class), "inProgress");
@@ -110,11 +110,6 @@ public class FutureCompletionSequence<T, F extends CompletionStage<T>> extends P
                 }
             }
         }
-    }
-
-    @Override
-    public void close() {
-        close(null);
     }
 
     @Override

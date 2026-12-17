@@ -100,6 +100,12 @@ public final class SequenceAccess {
         }
     }
     
+    public static <T> void closeReadyValues(Sequence<? extends T> sequence) {
+        ReadyValuesSequence<? extends T> typedSequence = 
+                (ReadyValuesSequence<? extends T>)sequence;        
+        typedSequence.doClose();
+    }
+    
     public static @suspendable <T> void closePendingValues(Sequence<? extends T> sequence, AbstractAsyncMethod<?> caller) {
         PendingValuesSequence<? extends T> typedSequence = 
                 (PendingValuesSequence<? extends T>)sequence;        
@@ -112,7 +118,7 @@ public final class SequenceAccess {
             case READY_VALUES_CUSTOMIZABLE:
             case READY_VALUES_REGULAR: {     
                 ReadyValuesSequence<? extends T> typedSequence = (ReadyValuesSequence<? extends T>)sequence;
-                typedSequence.close();
+                typedSequence.doClose();
                 break;
             }
             case PENDING_VALUES_CUSTOMIZABLE:

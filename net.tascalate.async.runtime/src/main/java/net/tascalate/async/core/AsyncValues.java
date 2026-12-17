@@ -29,9 +29,11 @@ import java.util.function.BiFunction;
 
 import net.tascalate.async.AsyncGenerator;
 import net.tascalate.async.SequenceIterator;
+import net.tascalate.async.sequence.PendingIteratorSource;
 import net.tascalate.async.AsyncGenerator.Values;
 
-class AsyncValues<T> implements AsyncGenerator.Values<T> {
+class AsyncValues<T> extends PendingIteratorSource<T> 
+                     implements AsyncGenerator.Values<T> {
 
     private final AsyncGenerator<T> owner;
     
@@ -49,16 +51,17 @@ class AsyncValues<T> implements AsyncGenerator.Values<T> {
         return iterator(exclusive, null);
     }
 
-    SequenceIterator<T> iterator(boolean exclusive, AbstractAsyncMethod<?> caller) {
+    @Override
+    protected SequenceIterator<T> iterator(boolean exclusive, AbstractAsyncMethod<?> caller) {
         SequenceIterator<CompletionStage<T>> original = owner.iterator(exclusive);
         return new SequenceIterator.Closeable<T>() {
             
-            AbstractAsyncMethod<?> exactCaller = exclusive ? caller : null;
+            private AbstractAsyncMethod<?> exactCaller = exclusive ? caller : null;
             
             @Override
             public T next() {
                 CompletionStage<T> future = original.next();
-                if (exactCaller == null && exclusive) {
+                if (null == exactCaller && exclusive) {
                     exactCaller = InternalCallContext.asyncMethod();
                 }
                 return AsyncMethodExecutor.await( future, exactCaller );

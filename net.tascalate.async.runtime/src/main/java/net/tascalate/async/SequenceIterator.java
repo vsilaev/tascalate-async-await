@@ -36,6 +36,6 @@ public interface SequenceIterator<T> extends Iterator<T> {
     
     public static interface Closeable<T> extends SequenceIterator<T>, AutoCloseable {
         @Override
-        void close();
+        @suspendable void close();
     }
 }

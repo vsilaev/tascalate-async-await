@@ -1110,7 +1110,8 @@ abstract public class AbstractAsyncMethodTransformer {
                     );
                     insertCheckCastIfNecessary(resultType, instructions);
                     return true;              
-                } else if (classState.isSubclassOf(min.owner, PENDING_VALUES_SEQUENCE_TYPE.getInternalName())) {
+                } else if (classState.isSubclassOf(min.owner, PENDING_VALUES_SEQUENCE_TYPE.getInternalName())||
+                           classState.isSubclassOf(min.owner, ASYNC_GENERATOR_TYPE.getInternalName())) {
                     // Already suspendable, but add caller to avoid inspection threadVar for current caller
                     instructions.add(new VarInsnNode(ALOAD, 0));
                     instructions.add(
@@ -1166,9 +1167,17 @@ abstract public class AbstractAsyncMethodTransformer {
             int argCount = argTypes.length;
             if (argCount == 0 && Type.VOID_TYPE.equals(resultType)) {
                 if (classState.isSubclassOf(min.owner, READY_VALUES_SEQUENCE_TYPE.getInternalName())) {
-                    // We know that this is non-suspendable variant, just copy
-                    return false;              
-                } else if (classState.isSubclassOf(min.owner, PENDING_VALUES_SEQUENCE_TYPE.getInternalName())) {
+                    instructions.add(
+                        new MethodInsnNode(INVOKESTATIC, 
+                                           SEQUENCE_ACESS_TYPE.getInternalName(), 
+                                           "closeReadyValues", 
+                                           Type.getMethodDescriptor(Type.VOID_TYPE, SEQUENCE_TYPE), 
+                                           false
+                        )
+                    );                    
+                    return true;                     
+                } else if (classState.isSubclassOf(min.owner, PENDING_VALUES_SEQUENCE_TYPE.getInternalName()) ||
+                           classState.isSubclassOf(min.owner, ASYNC_GENERATOR_TYPE.getInternalName())) {
                     // Known to be suspendable, just add caller as param
                     instructions.add(new VarInsnNode(ALOAD, 0));
                     instructions.add(

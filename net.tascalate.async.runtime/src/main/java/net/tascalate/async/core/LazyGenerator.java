@@ -160,12 +160,6 @@ class LazyGenerator<T> extends PendingValuesSequence<CompletionStage<T>>
         // The actual tail recursive call is:
         //return next$(param, caller);
     }
-
-    @Override
-    public void close() {
-        close(null);
-    }
-
     @Override
     protected void close(AbstractAsyncMethod<?> caller) {
         owner.future.cancel(true);

@@ -34,9 +34,17 @@ import net.tascalate.async.spi.ThreadVar;
 
 public class InternalCallContext {
     
-    static final ThreadVar<Runnable> CURRENT_ASYNC_CALL = new ThreadVar<Runnable>("<current-async-call>");
+    private static final ThreadVar<AbstractAsyncMethod<?>> CURRENT_ASYNC_CALL = new ThreadVar<>("<current-async-call>");
     
     private InternalCallContext() {}
+    
+    static void runAsyncMethod(AbstractAsyncMethod<?> call, Runnable code) {
+        if (AsyncMethodHolder.tryRunAsyncMethod(call, code)) {
+            return;
+        } else {
+            CURRENT_ASYNC_CALL.runWith(call, code);
+        }
+    }
     
     public static Scheduler scheduler(boolean asyncCallMustBeAvailable) {
         AbstractAsyncMethod<?> asyncMethod = asyncMethod(asyncCallMustBeAvailable);
@@ -83,9 +91,15 @@ public class InternalCallContext {
     }
     
     private static AbstractAsyncMethod<?> asyncMethod(boolean mustBeAvailable) {
-        Runnable result = CURRENT_ASYNC_CALL.value();
-        if (result instanceof AbstractAsyncMethod) {
-            return (AbstractAsyncMethod<?>)result;
+        AbstractAsyncMethod<?> result;
+        AsyncMethodHolder byThread = AsyncMethodHolder.current();
+        if (null != byThread) {
+            result = byThread.asyncMethod;
+        } else {
+            result = CURRENT_ASYNC_CALL.value();
+        }
+        if (null != result) {
+            return result;
         } else if (mustBeAvailable) {
             throw new InvalidCallContextException(
                 "Current runnable is not " + AbstractAsyncMethod.class.getName() + " - are your classes instrumented for javaflow?"
@@ -93,7 +107,6 @@ public class InternalCallContext {
         } else {
             return null;
         }
-        
     }
     
     @SuppressWarnings("unchecked")

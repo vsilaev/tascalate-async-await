@@ -24,13 +24,16 @@
  */
 package net.tascalate.async.sequence;
 
+import org.apache.commons.javaflow.api.ContinuableIteratorSource;
+
 import net.tascalate.async.CustomizableSequence;
 import net.tascalate.async.Sequence;
+import net.tascalate.async.SequenceIterator;
 import net.tascalate.async.SequenceKind;
 import net.tascalate.async.suspendable;
 import net.tascalate.async.core.AbstractAsyncMethod;
 
-public final class SequenceAccess {
+public final class SequenceAccess implements ContinuableIteratorSource {
     
     private SequenceAccess() {
         
@@ -112,6 +115,12 @@ public final class SequenceAccess {
         typedSequence.close(caller);
     }
     
+    /*
+    public static @suspendable <T> void closeAsyncValues(AsyncGenerator.Values<? extends T> asyncValues, AbstractAsyncMethod<?> caller) {
+        asyncValues.close();
+    }
+    */
+    
     public static @suspendable <T> void __close(Sequence<? extends T> sequence, AbstractAsyncMethod<?> caller) {
         SequenceKind kind = SequenceKind.kindOf(sequence);
         switch (kind) {
@@ -132,4 +141,9 @@ public final class SequenceAccess {
         }
     }
 
+    public static <T> SequenceIterator<T> iteratorOfPendingIteratorSource(Object source, boolean exclusive, AbstractAsyncMethod<?> caller) {
+        @SuppressWarnings("unchecked")
+        PendingIteratorSource<T> typedSource = (PendingIteratorSource<T>)source;
+        return typedSource.iterator(exclusive, caller);
+    }
 }

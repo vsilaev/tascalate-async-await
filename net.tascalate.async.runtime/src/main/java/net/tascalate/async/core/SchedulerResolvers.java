@@ -39,7 +39,7 @@ import net.tascalate.async.spi.SchedulerResolver;
 import net.tascalate.async.util.Cache;
 import net.tascalate.async.util.ReferenceType;
 
-class SchedulerResolvers {
+final class SchedulerResolvers {
     private SchedulerResolvers() {}
     
     static Scheduler currentScheduler(Object owner, MethodHandles.Lookup ownerClassLookup, MethodDefinition methodDef) {

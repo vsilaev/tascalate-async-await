@@ -41,9 +41,9 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectFactory;
 import org.springframework.beans.factory.config.Scope;
 
+import net.tascalate.async.core.AsyncContextVar;
 import net.tascalate.async.core.InternalCallContext;
 import net.tascalate.async.scheduler.Contextualizer;
-import net.tascalate.async.spi.ThreadVar;
 
 public class AsyncExecutionScope implements Scope, Contextualizer {
     
@@ -212,7 +212,7 @@ public class AsyncExecutionScope implements Scope, Contextualizer {
         }
     }
     
-    private final ThreadVar<Frame> threadVar = new ThreadVar<>("AsyncExecutionScope");
+    private final AsyncContextVar<Frame> threadVar = new AsyncContextVar<>(AsyncContextVar.SCOPE_VAR1_IDX, "AsyncExecutionScope");
 
     @Override
     public Object get(String name, ObjectFactory<?> objectFactory) {

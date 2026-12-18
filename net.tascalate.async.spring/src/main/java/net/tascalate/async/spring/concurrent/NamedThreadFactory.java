@@ -29,8 +29,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 final class NamedThreadFactory implements ThreadFactory {
     
-    private static final boolean USE_CONTINUATION_AWARE_THREAD = Boolean.getBoolean("net.tascalate.javaflow.check-thread");
-    
     private static final AtomicInteger POOL_NUMBER = new AtomicInteger(1);
     
     private final ThreadGroup group;
@@ -48,10 +46,7 @@ final class NamedThreadFactory implements ThreadFactory {
 
     @Override
     public Thread newThread(Runnable r) {
-        Thread result = USE_CONTINUATION_AWARE_THREAD ?
-            new ContinuationAwareThread(group, r, namePrefix + counter.incrementAndGet(), 0)
-            :
-            new Thread(group, r, namePrefix + counter.incrementAndGet(), 0);
+        Thread result = new Thread(group, r, namePrefix + counter.incrementAndGet(), 0);
         
         if (!result.isDaemon()) {
             result.setDaemon(true);

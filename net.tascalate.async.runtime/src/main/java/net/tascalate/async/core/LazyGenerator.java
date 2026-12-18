@@ -40,8 +40,8 @@ import net.tascalate.async.sequence.PendingValuesSequence;
 import net.tascalate.async.sequence.SequenceAccess;
 import net.tascalate.async.util.TypeUtil;
 
-class LazyGenerator<T> extends PendingValuesSequence<CompletionStage<T>> 
-                       implements AsyncGenerator<T> {
+final class LazyGenerator<T> extends PendingValuesSequence<CompletionStage<T>> 
+                             implements AsyncGenerator<T> {
     
     private static final AtomicReferenceFieldUpdater<LazyGenerator<?>, CompletionStage<?>> DONE_UPDATER = 
             AtomicReferenceFieldUpdater.newUpdater(TypeUtil.cast(LazyGenerator.class), TypeUtil.cast(CompletionStage.class), "done");
@@ -62,7 +62,7 @@ class LazyGenerator<T> extends PendingValuesSequence<CompletionStage<T>>
     LazyGenerator(AsyncGeneratorMethod<T> owner) {
     	this.owner = owner;
     	this.done = owner.future;
-    	values = new AsyncValues<>(this);
+    	values = new LazyAsyncValues<>(this);
     }
     
     @Override

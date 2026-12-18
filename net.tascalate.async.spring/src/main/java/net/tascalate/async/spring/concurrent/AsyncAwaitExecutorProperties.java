@@ -36,7 +36,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
-import net.tascalate.async.scheduler.ExecutorThreadOwnership;
+import net.tascalate.async.scheduler.ThreadAsyncContext;
 import net.tascalate.async.scheduler.SchedulingOptimizationPolicy;
 import net.tascalate.async.spring.util.IntValueFormula;
 
@@ -118,7 +118,7 @@ public class AsyncAwaitExecutorProperties {
         if (schedulingOptimizationPolicy == null || schedulingOptimizationPolicy == SchedulingOptimizationPolicy.NEVER) {
             return constructor.apply(threadFactory);
         } else {
-            return ExecutorThreadOwnership.newManagedExecutorService(threadFactory, constructor);
+            return ThreadAsyncContext.newManagedExecutorService(threadFactory, constructor);
         }
 
     }

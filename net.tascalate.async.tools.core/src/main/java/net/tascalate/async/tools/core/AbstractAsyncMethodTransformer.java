@@ -103,9 +103,12 @@ abstract public class AbstractAsyncMethodTransformer {
     private final static Type SCHEDULER_PROVIDER_TYPE     = Type.getObjectType("net/tascalate/async/SchedulerProvider");
     private final static Type CUSTOMIZABLE_SEQUENCE_TYPE  = Type.getObjectType("net/tascalate/async/CustomizableSequence");
     private final static Type SEQUENCE_ACESS_TYPE         = Type.getObjectType("net/tascalate/async/sequence/SequenceAccess");
+    private static final Type SEQUENCE_ITERATOR_TYPE      = Type.getObjectType("net/tascalate/async/SequenceIterator");
+    private static final Type ASYNC_VALUES_TYPE           = Type.getObjectType("net/tascalate/async/AsyncGenerator$Values");
     
     private final static Type READY_VALUES_SEQUENCE_TYPE   = Type.getObjectType("net/tascalate/async/sequence/ReadyValuesSequence");
     private final static Type PENDING_VALUES_SEQUENCE_TYPE = Type.getObjectType("net/tascalate/async/sequence/PendingValuesSequence");
+    private final static Type PENDING_ITERATOR_SOURCE_TYPE = Type.getObjectType("net/tascalate/async/sequence/PendingIteratorSource");
 
     protected final AsyncAwaitClassState classState;
 
@@ -1080,134 +1083,179 @@ abstract public class AbstractAsyncMethodTransformer {
     }
     
     private boolean optimizeSequenceCall(InsnList instructions, MethodInsnNode min) {
-        if ((min.getOpcode() == INVOKEVIRTUAL || 
-             min.getOpcode() == INVOKEINTERFACE) && 
-            "next".equals(min.name) &&
-             classState.isSubclassOf(min.owner, SEQUENCE_TYPE.getInternalName())) {
+        int opcode = min.getOpcode(); 
+        if (opcode == INVOKEVIRTUAL || opcode == INVOKEINTERFACE) {
+            // ok
+        } else {
+            return false;
+        }
+        
+        if ("iterator".equals(min.name) && 
+             (classState.isSubclassOf(min.owner, ASYNC_GENERATOR_TYPE.getInternalName()) || 
+              classState.isSubclassOf(min.owner, ASYNC_VALUES_TYPE.getInternalName())    ||
+              classState.isSubclassOf(min.owner, PENDING_ITERATOR_SOURCE_TYPE.getInternalName()))) {
+            
+            Type[] argTypes = Type.getArgumentTypes(min.desc);
+            int argCount = argTypes.length;
+            boolean correctArgs = argCount == 0 || argCount == 1 && Type.BOOLEAN_TYPE.equals(argTypes[0]);
+            if (!correctArgs) {
+                return false;
+            }
+            Type resultType = Type.getReturnType(min.desc);
+            if (!classState.isSubclassOf(resultType.getInternalName(), SEQUENCE_ITERATOR_TYPE.getInternalName())) {
+                return false;
+            }
+            if (argCount == 0) {
+                instructions.add(new InsnNode(Opcodes.ICONST_1)); // true
+            }
+            instructions.add(new VarInsnNode(ALOAD, 0));
+            instructions.add(
+                new MethodInsnNode(INVOKESTATIC, 
+                                   SEQUENCE_ACESS_TYPE.getInternalName(), 
+                                   "iteratorOfPendingIteratorSource", 
+                                   Type.getMethodDescriptor(SEQUENCE_ITERATOR_TYPE, OBJECT_TYPE, Type.BOOLEAN_TYPE, ABSTRACT_ASYNC_METHOD_TYPE), 
+                                   false
+                )
+            );
+            insertCheckCastIfNecessary(resultType, instructions);
+            return true;
+        }
+        
+        if ("next".equals(min.name) && classState.isSubclassOf(min.owner, SEQUENCE_TYPE.getInternalName())) {
         
             Type[] argTypes = Type.getArgumentTypes(min.desc);
             Type resultType = Type.getReturnType(min.desc);
             int argCount = argTypes.length;
-            if (argCount == 0 || (argCount == 1 && OBJECT_TYPE.equals(argTypes[0]))) {
-                if (argCount == 1 && !classState.isSubclassOf(min.owner, CUSTOMIZABLE_SEQUENCE_TYPE.getInternalName())) {
-                    return false; // Not a CustomizableSequence, let the original call proceed
-                }
-                if (classState.isSubclassOf(min.owner, READY_VALUES_SEQUENCE_TYPE.getInternalName())) {
-                    // Sequence.next is generally suspendable, insert non-suspendable
-                    // wrapper to call non-suspendable takeNext
-                    instructions.add(
-                        new MethodInsnNode(INVOKESTATIC, 
-                                           SEQUENCE_ACESS_TYPE.getInternalName(), 
-                                           "nextReadyValue", 
-                                           argCount == 0
-                                           ?
-                                           Type.getMethodDescriptor(OBJECT_TYPE, SEQUENCE_TYPE)
-                                           :
-                                           Type.getMethodDescriptor(OBJECT_TYPE, SEQUENCE_TYPE,
-                                                                                 OBJECT_TYPE), 
-                                           false
-                        )
-                    );
-                    insertCheckCastIfNecessary(resultType, instructions);
-                    return true;              
-                } else if (classState.isSubclassOf(min.owner, PENDING_VALUES_SEQUENCE_TYPE.getInternalName())||
-                           classState.isSubclassOf(min.owner, ASYNC_GENERATOR_TYPE.getInternalName())) {
-                    // Already suspendable, but add caller to avoid inspection threadVar for current caller
-                    instructions.add(new VarInsnNode(ALOAD, 0));
-                    instructions.add(
-                        new MethodInsnNode(INVOKESTATIC, 
-                                           SEQUENCE_ACESS_TYPE.getInternalName(), 
-                                           "nextPendingValue", 
-                                           argCount == 0
-                                           ?
-                                           Type.getMethodDescriptor(OBJECT_TYPE, SEQUENCE_TYPE, 
-                                                                                 ABSTRACT_ASYNC_METHOD_TYPE)
-                                           :
-                                           Type.getMethodDescriptor(OBJECT_TYPE, SEQUENCE_TYPE,
-                                                                                 OBJECT_TYPE,
-                                                                                 ABSTRACT_ASYNC_METHOD_TYPE), 
-                                           false
-                        )
-                    );                    
-                    insertCheckCastIfNecessary(resultType, instructions);
-                    return true;                    
-                } else {
-                    // Can't detect specific type, general Sequence - just add caller so if it's a 
-                    // suspendable sequence it will not inspect threadVar
-                    instructions.add(new VarInsnNode(ALOAD, 0));
-                    instructions.add(
-                        new MethodInsnNode(INVOKESTATIC, 
-                                           SEQUENCE_ACESS_TYPE.getInternalName(), 
-                                           "__next", 
-                                           argCount == 0
-                                           ?
-                                           Type.getMethodDescriptor(OBJECT_TYPE, SEQUENCE_TYPE, 
-                                                                                 ABSTRACT_ASYNC_METHOD_TYPE)
-                                           :
-                                           Type.getMethodDescriptor(OBJECT_TYPE, CUSTOMIZABLE_SEQUENCE_TYPE,
-                                                                                 OBJECT_TYPE,
-                                                                                 ABSTRACT_ASYNC_METHOD_TYPE), 
-                                           false
-                        )
-                    );
-                    insertCheckCastIfNecessary(resultType, instructions);
-                    return true;
-                }
+            boolean correctArgs = argCount == 0 || 
+                                 (argCount == 1 && 
+                                  OBJECT_TYPE.equals(argTypes[0]) &&
+                                  // Must be a CustomizableSequence
+                                  classState.isSubclassOf(min.owner, CUSTOMIZABLE_SEQUENCE_TYPE.getInternalName())
+                                  );
+            if (!correctArgs) {
+                return false;
             }
-            return false;
+            if (classState.isSubclassOf(min.owner, READY_VALUES_SEQUENCE_TYPE.getInternalName())) {
+                // Sequence.next is generally suspendable, insert non-suspendable
+                // wrapper to call non-suspendable takeNext
+                instructions.add(
+                    new MethodInsnNode(INVOKESTATIC, 
+                                       SEQUENCE_ACESS_TYPE.getInternalName(), 
+                                       "nextReadyValue", 
+                                       argCount == 0
+                                       ?
+                                       Type.getMethodDescriptor(OBJECT_TYPE, SEQUENCE_TYPE)
+                                       :
+                                       Type.getMethodDescriptor(OBJECT_TYPE, SEQUENCE_TYPE,
+                                                                             OBJECT_TYPE), 
+                                       false
+                    )
+                );
+            } else if (classState.isSubclassOf(min.owner, PENDING_VALUES_SEQUENCE_TYPE.getInternalName())||
+                       classState.isSubclassOf(min.owner, ASYNC_GENERATOR_TYPE.getInternalName())) {
+                // Already suspendable, but add caller to avoid inspection threadVar for current caller
+                instructions.add(new VarInsnNode(ALOAD, 0));
+                instructions.add(
+                    new MethodInsnNode(INVOKESTATIC, 
+                                       SEQUENCE_ACESS_TYPE.getInternalName(), 
+                                       "nextPendingValue", 
+                                       argCount == 0
+                                       ?
+                                       Type.getMethodDescriptor(OBJECT_TYPE, SEQUENCE_TYPE, 
+                                                                             ABSTRACT_ASYNC_METHOD_TYPE)
+                                       :
+                                       Type.getMethodDescriptor(OBJECT_TYPE, SEQUENCE_TYPE,
+                                                                             OBJECT_TYPE,
+                                                                             ABSTRACT_ASYNC_METHOD_TYPE), 
+                                       false
+                    )
+                );                    
+            } else {
+                // Can't detect specific type, general Sequence - just add caller so if it's a 
+                // suspendable sequence it will not inspect threadVar
+                instructions.add(new VarInsnNode(ALOAD, 0));
+                instructions.add(
+                    new MethodInsnNode(INVOKESTATIC, 
+                                       SEQUENCE_ACESS_TYPE.getInternalName(), 
+                                       "__next", 
+                                       argCount == 0
+                                       ?
+                                       Type.getMethodDescriptor(OBJECT_TYPE, SEQUENCE_TYPE, 
+                                                                             ABSTRACT_ASYNC_METHOD_TYPE)
+                                       :
+                                       Type.getMethodDescriptor(OBJECT_TYPE, CUSTOMIZABLE_SEQUENCE_TYPE,
+                                                                             OBJECT_TYPE,
+                                                                             ABSTRACT_ASYNC_METHOD_TYPE), 
+                                       false
+                    )
+                );
+            }
+            insertCheckCastIfNecessary(resultType, instructions);
+            return true;
         }
         
-        if ((min.getOpcode() == INVOKEVIRTUAL || 
-                min.getOpcode() == INVOKEINTERFACE) && 
-               "close".equals(min.name) &&
-                classState.isSubclassOf(min.owner, SEQUENCE_TYPE.getInternalName())) {
+        if ("close".equals(min.name) && classState.isSubclassOf(min.owner, SEQUENCE_TYPE.getInternalName())) {
 
             Type[] argTypes = Type.getArgumentTypes(min.desc);
             Type resultType = Type.getReturnType(min.desc);
             int argCount = argTypes.length;
-            if (argCount == 0 && Type.VOID_TYPE.equals(resultType)) {
-                if (classState.isSubclassOf(min.owner, READY_VALUES_SEQUENCE_TYPE.getInternalName())) {
-                    instructions.add(
-                        new MethodInsnNode(INVOKESTATIC, 
-                                           SEQUENCE_ACESS_TYPE.getInternalName(), 
-                                           "closeReadyValues", 
-                                           Type.getMethodDescriptor(Type.VOID_TYPE, SEQUENCE_TYPE), 
-                                           false
-                        )
-                    );                    
-                    return true;                     
-                } else if (classState.isSubclassOf(min.owner, PENDING_VALUES_SEQUENCE_TYPE.getInternalName()) ||
-                           classState.isSubclassOf(min.owner, ASYNC_GENERATOR_TYPE.getInternalName())) {
-                    // Known to be suspendable, just add caller as param
-                    instructions.add(new VarInsnNode(ALOAD, 0));
-                    instructions.add(
-                        new MethodInsnNode(INVOKESTATIC, 
-                                           SEQUENCE_ACESS_TYPE.getInternalName(), 
-                                           "closePendingValues", 
-                                           Type.getMethodDescriptor(Type.VOID_TYPE, 
-                                                                    SEQUENCE_TYPE, ABSTRACT_ASYNC_METHOD_TYPE), 
-                                           false
-                        )
-                    );                    
-                    return true;                    
-                } else {
-                    // Generic type, need to insert safety suspendable bridge and optionally supply caller
-                    instructions.add(new VarInsnNode(ALOAD, 0));
-                    instructions.add(
-                        new MethodInsnNode(INVOKESTATIC, 
-                                           SEQUENCE_ACESS_TYPE.getInternalName(), 
-                                           "__close", 
-                                           Type.getMethodDescriptor(Type.VOID_TYPE, 
-                                                                    SEQUENCE_TYPE, ABSTRACT_ASYNC_METHOD_TYPE), 
-                                           false
-                        )
-                    );
-                    return true;
-                }
+            if (argCount != 0 || !Type.VOID_TYPE.equals(resultType)) {
+                return false;
             }
-            return false;
-
+            if (classState.isSubclassOf(min.owner, READY_VALUES_SEQUENCE_TYPE.getInternalName())) {
+                instructions.add(
+                    new MethodInsnNode(INVOKESTATIC, 
+                                       SEQUENCE_ACESS_TYPE.getInternalName(), 
+                                       "closeReadyValues", 
+                                       Type.getMethodDescriptor(Type.VOID_TYPE, SEQUENCE_TYPE), 
+                                       false
+                    )
+                );                    
+            } else if (classState.isSubclassOf(min.owner, PENDING_VALUES_SEQUENCE_TYPE.getInternalName()) ||
+                       classState.isSubclassOf(min.owner, ASYNC_GENERATOR_TYPE.getInternalName())) {
+                // Known to be suspendable, just add caller as param
+                instructions.add(new VarInsnNode(ALOAD, 0));
+                instructions.add(
+                    new MethodInsnNode(INVOKESTATIC, 
+                                       SEQUENCE_ACESS_TYPE.getInternalName(), 
+                                       "closePendingValues", 
+                                       Type.getMethodDescriptor(Type.VOID_TYPE, 
+                                                                SEQUENCE_TYPE, ABSTRACT_ASYNC_METHOD_TYPE), 
+                                       false
+                    )
+                );                    
+            } else {
+                // Generic type, need to insert safety suspendable bridge and optionally supply caller
+                instructions.add(new VarInsnNode(ALOAD, 0));
+                instructions.add(
+                    new MethodInsnNode(INVOKESTATIC, 
+                                       SEQUENCE_ACESS_TYPE.getInternalName(), 
+                                       "__close", 
+                                       Type.getMethodDescriptor(Type.VOID_TYPE, 
+                                                                SEQUENCE_TYPE, ABSTRACT_ASYNC_METHOD_TYPE), 
+                                       false
+                    )
+                );
+            }
+            return true;                     
         }
+        
+        /*
+        if ("close".equals(min.name) && classState.isSubclassOf(min.owner, ASYNC_VALUES_TYPE.getInternalName())) {
+            instructions.add(new VarInsnNode(ALOAD, 0));
+            instructions.add(
+                new MethodInsnNode(INVOKESTATIC, 
+                                   SEQUENCE_ACESS_TYPE.getInternalName(), 
+                                   "closeAsyncValues", 
+                                   Type.getMethodDescriptor(Type.VOID_TYPE, 
+                                                            ASYNC_VALUES_TYPE, ABSTRACT_ASYNC_METHOD_TYPE), 
+                                   false
+                )
+            );  
+            return true;
+        }
+        */
+        
         return false;
     }
     

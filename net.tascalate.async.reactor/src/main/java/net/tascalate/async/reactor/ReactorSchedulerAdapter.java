@@ -35,7 +35,7 @@ import java.util.function.Predicate;
 import net.tascalate.async.SchedulingHint;
 import net.tascalate.async.scheduler.AbstractScheduler;
 import net.tascalate.async.scheduler.Contextualizer;
-import net.tascalate.async.scheduler.ExecutorThreadOwnership;
+import net.tascalate.async.scheduler.ThreadAsyncContext;
 import net.tascalate.async.scheduler.SchedulingOptimizationPolicy;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
@@ -299,7 +299,7 @@ public abstract class ReactorSchedulerAdapter extends AbstractScheduler {
         private boolean canScheduleOnCurrentThread() {
             Thread currentThread = Thread.currentThread();
             return !currentThread.isInterrupted()
-                   && ExecutorThreadOwnership.isOwnerOf(executorService, currentThread);
+                   && ThreadAsyncContext.isOwnerOf(executorService, currentThread);
         }
     }
 }

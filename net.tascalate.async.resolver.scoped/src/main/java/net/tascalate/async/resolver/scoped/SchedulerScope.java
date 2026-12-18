@@ -28,12 +28,16 @@ import java.util.concurrent.Callable;
 import java.util.function.Supplier;
 
 import net.tascalate.async.Scheduler;
-import net.tascalate.async.spi.ThreadVar;
+import net.tascalate.async.core.AsyncContextVar;
 
 public enum SchedulerScope {
     DEFAULTS, DEFAULTS_OVERRIDE, PROVIDER_OVERRIDE;
     
-    private final ThreadVar<Scheduler> threadVar = new ThreadVar<Scheduler>("SchedulerScope");
+    private final AsyncContextVar<Scheduler> threadVar;
+    
+    private SchedulerScope() {
+        threadVar = new AsyncContextVar<>(AsyncContextVar.SCHEDULER_VAR_IDX, "<scheduler-scope-var[" + this.name() + "]>");
+    }
     
     public void runWith(Scheduler ctxExecutor, Runnable code) {
        threadVar.runWith(ctxExecutor, code); 

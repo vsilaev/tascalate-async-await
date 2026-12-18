@@ -35,7 +35,7 @@ public final class AsyncGeneratorFinalizer {
         
     }
     
-    public static boolean completionUpdatesupported(AsyncGenerator<?> target) {
+    public static boolean completionUpdateSupported(AsyncGenerator<?> target) {
         return target instanceof LazyGenerator;
     }
     

@@ -25,7 +25,7 @@
 package net.tascalate.async.core;
 
 @SuppressWarnings("serial")
-class CloseSignal extends Error {
+final class CloseSignal extends Error {
     private CloseSignal() {}
 
     @Override

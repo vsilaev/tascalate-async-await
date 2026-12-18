@@ -46,7 +46,7 @@ import net.tascalate.async.spi.MethodDefinition;
  * 
  * @author Valery Silaev
  */
-public class AsyncMethodExecutor {
+public final class AsyncMethodExecutor {
 
     private static final Logger log = LoggerFactory.getLogger(AsyncMethodExecutor.class);
 
@@ -231,7 +231,7 @@ public class AsyncMethodExecutor {
         return null;
     }
 
-    static class SuspendParams<R> {
+    static final class SuspendParams<R> {
         final AbstractAsyncMethod<?> suspendedMethod;
         final CompletionStage<R> future;
         
@@ -245,7 +245,7 @@ public class AsyncMethodExecutor {
 
         abstract R done() throws E;
         
-        static class Success<R, E extends Throwable> extends FutureResult<R, E> {
+        static final class Success<R, E extends Throwable> extends FutureResult<R, E> {
             
             private final R result;
             
@@ -254,12 +254,12 @@ public class AsyncMethodExecutor {
             }
             
             @Override
-            final R done() throws E {
+            R done() throws E {
                 return result;
             }
         }
         
-        static class Failure<R, E extends Throwable> extends FutureResult<R, E> {
+        static final class Failure<R, E extends Throwable> extends FutureResult<R, E> {
             
             private final E error;
             
@@ -268,7 +268,7 @@ public class AsyncMethodExecutor {
             }
             
             @Override
-            final R done() throws E {
+            R done() throws E {
                 throw error;
             }
             
@@ -284,7 +284,7 @@ public class AsyncMethodExecutor {
     }
 
     
-    class ContinuationResumer<R, E extends Throwable> implements Runnable {
+    final class ContinuationResumer<R, E extends Throwable> implements Runnable {
         private final Continuation continuation;
         private final AbstractAsyncMethod<?> call;
         private final Runnable contextualRunnable;

@@ -30,16 +30,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.function.Function;
 
-import net.tascalate.async.core.AsyncMethodHolder;
+import net.tascalate.async.core.ThreadAsyncContextBase;
 
-public final class ExecutorThreadOwnership 
-             extends AsyncMethodHolder 
+public final class ThreadAsyncContext 
+             extends ThreadAsyncContextBase 
              implements Thread.UncaughtExceptionHandler {
 
     private final ExecutorService owner;
     private final Thread.UncaughtExceptionHandler defaultExceptionHandler;
     
-    ExecutorThreadOwnership(ExecutorService owner, Thread.UncaughtExceptionHandler defaultExceptionHandler) {
+    ThreadAsyncContext(ExecutorService owner, Thread.UncaughtExceptionHandler defaultExceptionHandler) {
         this.owner = owner;
         this.defaultExceptionHandler = defaultExceptionHandler;
     }
@@ -57,8 +57,8 @@ public final class ExecutorThreadOwnership
     
     public static boolean isOwnerOf(Executor executorService, Thread thread) {
         Object meta = thread.getUncaughtExceptionHandler();
-        if (meta instanceof ExecutorThreadOwnership) {
-            ExecutorThreadOwnership threadOwner = (ExecutorThreadOwnership)meta;
+        if (meta instanceof ThreadAsyncContext) {
+            ThreadAsyncContext threadOwner = (ThreadAsyncContext)meta;
             return threadOwner.owner == executorService;
         } else {
             return false;
@@ -99,7 +99,7 @@ public final class ExecutorThreadOwnership
         @Override
         public Thread newThread(Runnable r) {
             Thread result = delegate.newThread(r);
-            ExecutorThreadOwnership ownership = new ExecutorThreadOwnership(owner, result.getUncaughtExceptionHandler());
+            ThreadAsyncContext ownership = new ThreadAsyncContext(owner, result.getUncaughtExceptionHandler());
             result.setUncaughtExceptionHandler(ownership);
             return result;
         };        

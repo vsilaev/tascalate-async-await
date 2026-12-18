@@ -32,12 +32,12 @@ import net.tascalate.async.SequenceIterator;
 import net.tascalate.async.sequence.PendingIteratorSource;
 import net.tascalate.async.AsyncGenerator.Values;
 
-class AsyncValues<T> extends PendingIteratorSource<T> 
-                     implements AsyncGenerator.Values<T> {
+final class LazyAsyncValues<T> extends PendingIteratorSource<T> 
+                               implements AsyncGenerator.Values<T> {
 
     private final AsyncGenerator<T> owner;
     
-    AsyncValues(AsyncGenerator<T> owner) {
+    LazyAsyncValues(AsyncGenerator<T> owner) {
         this.owner = owner;
     }
     

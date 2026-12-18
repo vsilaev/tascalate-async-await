@@ -1,11 +1,11 @@
-[![Maven Central](https://img.shields.io/maven-central/v/net.tascalate.async/net.tascalate.async.parent.svg)](https://search.maven.org/artifact/net.tascalate.async/net.tascalate.async.parent/2.0.1/pom) [![GitHub release](https://img.shields.io/github/release/vsilaev/tascalate-async-await.svg)](https://github.com/vsilaev/tascalate-async-await/releases/tag/2.0.1) [![license](https://img.shields.io/github/license/vsilaev/tascalate-async-await.svg)](https://github.com/vsilaev/tascalate-async-await/blob/master/LICENSE)
+[![Maven Central](https://img.shields.io/maven-central/v/net.tascalate.async/net.tascalate.async.parent.svg)](https://search.maven.org/artifact/net.tascalate.async/net.tascalate.async.parent/2.1.0/pom) [![GitHub release](https://img.shields.io/github/release/vsilaev/tascalate-async-await.svg)](https://github.com/vsilaev/tascalate-async-await/releases/tag/2.1.0) [![license](https://img.shields.io/github/license/vsilaev/tascalate-async-await.svg)](https://github.com/vsilaev/tascalate-async-await/blob/master/LICENSE)
 
 ![Tascalate Logo](https://raw.githubusercontent.com/vsilaev/tascalate-async-await/refs/heads/master/logo_wide_dark.svg#gh-dark-mode-only)
 ![Tascalate Logo](https://raw.githubusercontent.com/vsilaev/tascalate-async-await/refs/heads/master/logo_wide_light.svg#gh-light-mode-only)
 
 
 > [!IMPORTANT]
-> ## 🚀 Tascalate Async Await 2.0 is out! The Execution Model, Refined.
+> ## 🚀 Tascalate Async Await 2.1 is out! The Execution Model, Refined.
 > Version 2.0 introduces a radically reworked execution model that strictly defers physical commits to eliminate same-thread nesting hazards, utilizes zero-overhead scheduling hints to slash context-switching, and natively bridges imperative `async`/`await` with Reactor and Mutiny contexts. 
 > 
 > 📝 *I am currently writing the comprehensive documentation to match the depth of this release. The code and examples are fully updated and ready for production use today.*
@@ -34,9 +34,9 @@ pluginManagement {
     resolutionStrategy {
         eachPlugin {
             if (requested.id.id == "async-await") {
-                useModule("net.tascalate.async:net.tascalate.async.tools.gradle:2.0.1")
+                useModule("net.tascalate.async:net.tascalate.async.tools.gradle:2.1.0")
             } else if (requested.id.id == "continuations") {
-                useModule("net.tascalate.javaflow:net.tascalate.javaflow.tools.gradle:2.9.0")
+                useModule("net.tascalate.javaflow:net.tascalate.javaflow.tools.gradle:2.9.5")
             }
         }
     }
@@ -55,19 +55,19 @@ plugins {
 }
 ...
 dependencies {
-    implementation 'net.tascalate.async:net.tascalate.async.runtime:2.0.1'
+    implementation 'net.tascalate.async:net.tascalate.async.runtime:2.1.0'
 
     // The rest is optional and per your project requirements
     /* Async/Await Extras + Tascalate Concurrent */
     /*
-    implementation 'net.tascalate.async:net.tascalate.async.extras:2.0.1'
+    implementation 'net.tascalate.async:net.tascalate.async.extras:2.1.0'
     implementation 'net.tascalate:net.tascalate.concurrent:1.0.4'
     */
     
     /* Necessary only for different providers */
     /*
-    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.provided:2.0.1'
-    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.propagated:2.0.1'
+    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.provided:2.1.0'
+    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.propagated:2.1.0'
     */
 }
 ```
@@ -80,8 +80,8 @@ buildscript {
     }
 
     dependencies {
-        classpath 'net.tascalate.async:net.tascalate.async.tools.gradle:2.0.1'
-        classpath 'net.tascalate.javaflow:net.tascalate.javaflow.tools.gradle:2.9.0'
+        classpath 'net.tascalate.async:net.tascalate.async.tools.gradle:2.1.0'
+        classpath 'net.tascalate.javaflow:net.tascalate.javaflow.tools.gradle:2.9.5'
         /* other plugins */
     }
 }
@@ -96,7 +96,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'net.tascalate.async:net.tascalate.async.runtime:2.0.1'
+    implementation 'net.tascalate.async:net.tascalate.async.runtime:2.1.0'
     /* other dependencies */
 }
 ```
@@ -108,8 +108,8 @@ buildscript {
     }
 
     dependencies {
-        classpath 'net.tascalate.async:net.tascalate.async.tools.gradle:2.0.1'
-        classpath 'net.tascalate.javaflow:net.tascalate.javaflow.tools.gradle:2.9.0'
+        classpath 'net.tascalate.async:net.tascalate.async.tools.gradle:2.1.0'
+        classpath 'net.tascalate.javaflow:net.tascalate.javaflow.tools.gradle:2.9.5'
         /* other plugins */
     }
 }
@@ -124,19 +124,19 @@ repositories {
 }
 
 dependencies {
-    implementation 'net.tascalate.async:net.tascalate.async.runtime:2.0.1'
+    implementation 'net.tascalate.async:net.tascalate.async.runtime:2.1.0'
     
     // The rest is optional and per your project requirements
     /* Async/Await Extras + Tascalate Concurrent */
     /*
-    implementation 'net.tascalate.async:net.tascalate.async.extras:2.0.1'
+    implementation 'net.tascalate.async:net.tascalate.async.extras:2.1.0'
     implementation 'net.tascalate:net.tascalate.concurrent:1.0.4'
     */
     
     /* Necessary only for different providers */
     /*
-    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.provided:2.0.1'
-    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.propagated:2.0.1'
+    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.provided:2.1.0'
+    runtimeOnly 'net.tascalate.async:net.tascalate.async.resolver.propagated:2.1.0'
     */
 
     
@@ -157,7 +157,7 @@ First, add Maven dependency to the library runtime:
 <dependency>
     <groupId>net.tascalate.async</groupId>
     <artifactId>net.tascalate.async.runtime</artifactId>
-    <version>2.0.1</version>
+    <version>2.1.0</version>
 </dependency>
 ```
 Second, add the following build plugins in the specified order:
@@ -168,7 +168,7 @@ Second, add the following build plugins in the specified order:
     <plugin>
       <groupId>net.tascalate.async</groupId>
       <artifactId>net.tascalate.async.tools.maven</artifactId>
-      <version>2.0.1</version>
+      <version>2.1.0</version>
       <executions>
         <execution>
           <id>tascalate-async-enhance-main-classes</id> 
@@ -191,7 +191,7 @@ Second, add the following build plugins in the specified order:
     <plugin>
       <groupId>net.tascalate.javaflow</groupId>
       <artifactId>net.tascalate.javaflow.tools.maven</artifactId>
-      <version>2.9.0</version>
+      <version>2.9.5</version>
       <executions>
         <execution>
           <id>javaflow-enhance-main-classes</id> 

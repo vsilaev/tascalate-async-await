@@ -39,7 +39,7 @@ public abstract class AbstractExecutorScheduler<T extends Executor> extends Abst
     
     protected boolean canScheduleOnCurrentThread() {
         Thread currentThread = Thread.currentThread();
-        return !currentThread.isInterrupted() && ExecutorThreadOwnership.isOwnerOf(executor, currentThread);
+        return !currentThread.isInterrupted() && ThreadAsyncContext.isOwnerOf(executor, currentThread);
     }
     
     @Override

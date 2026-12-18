@@ -33,6 +33,8 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
+import org.apache.commons.javaflow.api.ContinuableIterable;
+
 import net.tascalate.async.sequence.CancelPolicy;
 import net.tascalate.async.sequence.OrderedSequence;
 import net.tascalate.async.sequence.PendingValuesSequence;
@@ -40,7 +42,7 @@ import net.tascalate.async.sequence.ReadyValuesSequence;
 
 public interface AsyncGenerator<T> extends CustomizableSequence<CompletionStage<T>> { 
     
-    public static interface Values<T> extends Iterable<T>, AutoCloseable {
+    public static interface Values<T> extends ContinuableIterable<T>, AutoCloseable {
         
         default <D> D as(Function<? super Values<T>, ? extends D> decoratorFactory) {
             return decoratorFactory.apply(this);
@@ -48,7 +50,7 @@ public interface AsyncGenerator<T> extends CustomizableSequence<CompletionStage<
         
         <D> D as(BiFunction<? super Values<T>, ? super AsyncGenerator<T>, ? extends D> decoratorFactory);
         
-        @suspendable SequenceIterator<T> iterator();
+        SequenceIterator<T> iterator();
         
         SequenceIterator<T> iterator(boolean exclusive);
         

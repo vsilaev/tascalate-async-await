@@ -4,7 +4,7 @@
 
 	<groupId>net.tascalate.async</groupId>
 	<artifactId>net.tascalate.async.parent</artifactId>
-	<version>2.0.1</version>
+	<version>2.1.0</version>
 	<packaging>pom</packaging>
 
 	<name>Tascalate Async/Await</name>
@@ -58,8 +58,8 @@
 
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-		<tascalate.concurrent.version>1.0.1</tascalate.concurrent.version>
-		<tascalate.javaflow.version>2.9.0</tascalate.javaflow.version>
+		<tascalate.concurrent.version>1.0.4</tascalate.concurrent.version>
+		<tascalate.javaflow.version>2.9.5</tascalate.javaflow.version>
 		<tascalate.javaflow.extras.version>2.5.0</tascalate.javaflow.extras.version>
 		<tascalate.asmx.version>9.10.1</tascalate.asmx.version>
 		<tascalate.instrument.version>1.8.0</tascalate.instrument.version>

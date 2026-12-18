@@ -29,10 +29,12 @@ import java.util.function.Function;
 
 import java.util.stream.Stream;
 
+import org.apache.commons.javaflow.api.ContinuableIterable;
+
 import net.tascalate.async.sequence.OrderedSequence;
 import net.tascalate.async.sequence.ReadyValuesSequence;
 
-public interface Sequence<T> extends Iterable<T>, AutoCloseable {
+public interface Sequence<T> extends ContinuableIterable<T>, AutoCloseable {
     @suspendable T next();
     
     @suspendable void close();
@@ -41,7 +43,7 @@ public interface Sequence<T> extends Iterable<T>, AutoCloseable {
         return decoratorFactory.apply(this);
     }
 
-    default @suspendable SequenceIterator<T> iterator() {
+    default SequenceIterator<T> iterator() {
         return iterator(false);
     }
 

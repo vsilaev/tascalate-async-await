@@ -24,9 +24,6 @@
  */
 package net.tascalate.async.spring;
 
-import java.util.Optional;
-import java.util.function.Function;
-
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -34,7 +31,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.stereotype.Component;
 
 import net.tascalate.async.Scheduler;
-import net.tascalate.async.scheduler.Contextualizer;
 import net.tascalate.async.spring.util.AbstractSmartLifecycle;
 import reactor.core.scheduler.Schedulers;
 

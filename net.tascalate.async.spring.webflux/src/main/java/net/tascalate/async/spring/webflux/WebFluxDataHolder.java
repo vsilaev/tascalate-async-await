@@ -29,7 +29,7 @@ import java.util.function.Function;
 
 import org.springframework.core.NamedThreadLocal;
 
-import net.tascalate.async.spi.ThreadVar;
+import net.tascalate.async.core.AsyncContextVar;
 import net.tascalate.async.spring.AsyncAwaitContextItem;
 import net.tascalate.async.spring.ExecutorConditions;
 import reactor.util.context.Context;
@@ -133,10 +133,11 @@ abstract class WebFluxDataHolder {
     static final class Modern extends WebFluxDataHolder {
         
         // In Java 25+ ThreadVar is backed by ScopedValue
-        private final ThreadVar<WebFluxData> threadVar;
+        // It's used inside AsyncContextVar as a fallback;
+        private final AsyncContextVar<WebFluxData> threadVar;
         
         Modern() {
-            threadVar = new ThreadVar<>("WebFluxData");
+            threadVar = new AsyncContextVar<>(AsyncContextVar.SCOPE_VAR2_IDX, "WebFluxData");
         }
         
         @Override

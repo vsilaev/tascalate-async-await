@@ -29,7 +29,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Future;
 
-public class CompletionStageHelper {
+public final class CompletionStageHelper {
     
     private CompletionStageHelper() {
         

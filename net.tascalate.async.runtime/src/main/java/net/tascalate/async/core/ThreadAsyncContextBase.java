@@ -24,12 +24,15 @@
  */
 package net.tascalate.async.core;
 
-import net.tascalate.async.scheduler.ExecutorThreadOwnership;
+import org.apache.commons.javaflow.core.ThreadContinuationContextBase;
 
-public abstract class AsyncMethodHolder {
+import net.tascalate.async.scheduler.ThreadAsyncContext;
+
+public abstract class ThreadAsyncContextBase extends ThreadContinuationContextBase {
     protected AbstractAsyncMethod<?> asyncMethod;
+    protected Object[] values = new Object[4];
     
-    protected AsyncMethodHolder() {}
+    protected ThreadAsyncContextBase() {}
     
     /*
      * ===========================================================================
@@ -41,7 +44,7 @@ public abstract class AsyncMethodHolder {
      * I sinned for FOUR CPU CYCLES.
      *
      * THE TEMPTATION:
-     *   `meta instanceof AsyncMethodHolder` - this very class -- is non-final and
+     *   `meta instanceof ThreadAsyncContextBase` - this very class -- is non-final and
      *   abstract with a loaded subclass, so Klass::is_leaf_class() is false and
      *   C2's GraphKit::gen_subtype_check() must emit the primary-super probe:
      *       load receiver klass -> load _primary_supers[depth] -> compare
@@ -49,7 +52,7 @@ public abstract class AsyncMethodHolder {
      *   because only one subclass happens to be loaded today. It checks the
      *   hierarchy, not my intentions.
      *
-     *   `meta instanceof ExecutorThreadOwnership` -- final, therefore a LEAF --
+     *   `meta instanceof ThreadAsyncContext` -- final, therefore a LEAF --
      *   degenerates to a single klass-pointer compare:
      *       load receiver klass -> compare against constant
      *   One load. That's the whole sin: I traded encapsulation for one dependent
@@ -88,14 +91,14 @@ public abstract class AsyncMethodHolder {
     static boolean tryRunAsyncMethod(AbstractAsyncMethod<?> asyncMethod, Runnable code) {
         Thread thread = Thread.currentThread();
         Object meta = thread.getUncaughtExceptionHandler();
-        if (meta instanceof ExecutorThreadOwnership) {
-            ExecutorThreadOwnership threadOwner = (ExecutorThreadOwnership)meta;
-            AbstractAsyncMethod<?> previousAsyncMethod = threadOwner.asyncMethod; 
-            threadOwner.asyncMethod = asyncMethod;
+        if (meta instanceof ThreadAsyncContext) {
+            ThreadAsyncContext ctx = (ThreadAsyncContext)meta;
+            AbstractAsyncMethod<?> previousAsyncMethod = ctx.asyncMethod; 
+            ctx.asyncMethod = asyncMethod;
             try {
                 code.run();
             } finally {
-                threadOwner.asyncMethod = previousAsyncMethod;
+                ctx.asyncMethod = previousAsyncMethod;
             }
             return true;
         } else {
@@ -110,12 +113,12 @@ public abstract class AsyncMethodHolder {
      * with a null field = owned but unbound. No Optional, no allocation, no
      * betting on escape analysis in the interpreter.
      */
-    static AsyncMethodHolder current() {
+    static ThreadAsyncContextBase current() {
         Thread thread = Thread.currentThread();
         Object meta = thread.getUncaughtExceptionHandler();
-        if (meta instanceof ExecutorThreadOwnership) {
-            ExecutorThreadOwnership methodHolder = (ExecutorThreadOwnership)meta;
-            return methodHolder;
+        if (meta instanceof ThreadAsyncContext) {
+            ThreadAsyncContext ctx = (ThreadAsyncContext)meta;
+            return ctx;
         } else {
             return null;
         }

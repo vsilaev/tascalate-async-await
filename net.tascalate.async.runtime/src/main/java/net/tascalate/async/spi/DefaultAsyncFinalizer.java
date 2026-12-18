@@ -69,7 +69,7 @@ public class DefaultAsyncFinalizer implements AsyncFinalizer<CompletionStage<?>,
         return INSTANCE;
     }
     
-    static class FinalizerFuture<T> extends RestrictedCompletableFuture<T> {
+    static final class FinalizerFuture<T> extends RestrictedCompletableFuture<T> {
         
         private static final AtomicIntegerFieldUpdater<FinalizerFuture<?>> CANCEL_STATE_UPDATER =
                 AtomicIntegerFieldUpdater.newUpdater(cast(FinalizerFuture.class), "cancelState");
@@ -206,7 +206,7 @@ public class DefaultAsyncFinalizer implements AsyncFinalizer<CompletionStage<?>,
             return result;
         }
 
-        static class Cancelation<T> extends Outcome<T> {
+        static final class Cancelation<T> extends Outcome<T> {
             private final CancellationException error;
             
             Cancelation(CancellationException error) {
@@ -218,7 +218,7 @@ public class DefaultAsyncFinalizer implements AsyncFinalizer<CompletionStage<?>,
             }
         }
         
-        static class Success<T> extends Outcome<T> {
+        static final class Success<T> extends Outcome<T> {
             private final T result;
             Success(T result) {
                 this.result = result;
@@ -229,7 +229,7 @@ public class DefaultAsyncFinalizer implements AsyncFinalizer<CompletionStage<?>,
             }
         }
         
-        static class Failure<T> extends Outcome<T> {
+        static final class Failure<T> extends Outcome<T> {
             private final Throwable error;
             
             Failure(Throwable error) {
